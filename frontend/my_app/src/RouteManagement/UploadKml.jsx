@@ -28,6 +28,7 @@ export default function UploadKml() {
   const [activeRouteId, setActiveRouteId] = useState(null);
   const [statusMessage, setStatusMessage] = useState({ type: "", text: "" });
 
+  // Stores normalized points: [{ lat, lng, name }, ...]
   const [parsedLocations, setParsedLocations] = useState([]);
 
   // Fetch initial database records on mount
@@ -90,6 +91,9 @@ export default function UploadKml() {
     setSearchTerm(name);
     setRouteNameInput(name);
     if (route.id) setActiveRouteId(route.id);
+    // Clear local file when selecting an existing DB route
+    setFile(null);
+    setFileContent("");
     setIsDropdownOpen(false);
   };
 
@@ -106,6 +110,7 @@ export default function UploadKml() {
       }
 
       setFile(selectedFile);
+      setActiveRouteId(null);
       setStatusMessage({ type: "", text: "" });
 
       if (!routeNameInput) {
@@ -124,24 +129,37 @@ export default function UploadKml() {
     }
   };
 
-  // Helper function to safely extract [lat, lng] point
-  const parsePoint = (pt) => {
+  // 1. Standardize single point to { lat, lng, name } or null
+  const parsePoint = (pt, fallbackName = "") => {
     if (!pt) return null;
+
     if (Array.isArray(pt) && pt.length >= 2) {
       const lat = parseFloat(pt[0]);
       const lng = parseFloat(pt[1]);
-      return !isNaN(lat) && !isNaN(lng) ? [lat, lng] : null;
+      if (isNaN(lat) || isNaN(lng)) return null;
+      return {
+        lat,
+        lng,
+        name: typeof pt[2] === "string" ? pt[2] : fallbackName,
+      };
     }
+
     if (typeof pt === "object") {
       const lat = parseFloat(pt.latitude ?? pt.lat);
       const lng = parseFloat(pt.longitude ?? pt.lng);
-      return !isNaN(lat) && !isNaN(lng) ? [lat, lng] : null;
+      if (isNaN(lat) || isNaN(lng)) return null;
+      return {
+        lat,
+        lng,
+        name: pt.name ?? pt.type ?? fallbackName,
+      };
     }
+
     return null;
   };
 
-  // Helper function to process coordinates into line segments without bridging disjoint paths
-  const processDatabaseCoordinates = (rawCoords) => {
+  // 2. Normalize raw coordinates (string/array/nested) into clean points with labels
+  const normalizeCoordinates = (rawCoords) => {
     if (!rawCoords) return [];
 
     let items = rawCoords;
@@ -156,37 +174,102 @@ export default function UploadKml() {
 
     if (!Array.isArray(items)) return [];
 
-    // Check if rawCoords is already segmented [[pt, pt], [pt, pt]]
-    if (Array.isArray(items[0]) && (Array.isArray(items[0][0]) || typeof items[0][0] === "object")) {
-      return items
-        .map((seg) => seg.map(parsePoint).filter(Boolean))
-        .filter((seg) => seg.length > 0);
+    let points = [];
+
+    // Check if nested segments [[pt, pt], [pt, pt]]
+    if (
+      Array.isArray(items[0]) &&
+      (Array.isArray(items[0][0]) || typeof items[0][0] === "object")
+    ) {
+      items.forEach((seg, segIndex) => {
+        if (Array.isArray(seg)) {
+          seg.forEach((pt) => {
+            const parsed = parsePoint(pt);
+            if (parsed) {
+              points.push({
+                lat: parsed.lat,
+                lng: parsed.lng,
+                seg: segIndex,
+                name: parsed.name || "",
+                isNew: false,
+              });
+            }
+          });
+        }
+      });
+    } else {
+      // Flat array of points
+      points = items
+        .map((pt) => {
+          const parsed = parsePoint(pt);
+          if (!parsed) return null;
+          return {
+            lat: parsed.lat,
+            lng: parsed.lng,
+            seg: typeof pt?.seg === "number" ? pt.seg : 0,
+            name: parsed.name || "",
+            isNew: false,
+          };
+        })
+        .filter(Boolean);
     }
 
-    // Flat array: check if start and end point loop, then strip loop closure
-    const singleSegment = items.map(parsePoint).filter(Boolean);
-    if (singleSegment.length > 2) {
-      const first = singleSegment[0];
-      const last = singleSegment[singleSegment.length - 1];
-      if (first[0] === last[0] && first[1] === last[1]) {
-        singleSegment.pop();
+    // Duplicate half check: if second half matches first half, keep only first half
+    if (points.length > 1 && points.length % 2 === 0) {
+      const half = points.length / 2;
+      const firstHalf = points.slice(0, half);
+      const secondHalf = points.slice(half);
+      const isDuplicatedHalf = firstHalf.every(
+        (p, idx) => p.lat === secondHalf[idx].lat && p.lng === secondHalf[idx].lng
+      );
+      if (isDuplicatedHalf) {
+        points = firstHalf;
       }
     }
 
-    return singleSegment.length > 0 ? [singleSegment] : [];
+    // Consecutive duplicate removal
+    const deduped = [];
+    for (const pt of points) {
+      const prev = deduped[deduped.length - 1];
+      if (!prev || prev.lat !== pt.lat || prev.lng !== pt.lng) {
+        deduped.push(pt);
+      }
+    }
+
+    // Start / End labels
+    return deduped.map((pt, idx) => {
+      let label = pt.name;
+      if (idx === 0) label = "Route Start";
+      else if (idx === deduped.length - 1) label = "Route End";
+      return {
+        lat: pt.lat,
+        lng: pt.lng,
+        seg: pt.seg,
+        name: label,
+        isNew: pt.isNew,
+      };
+    });
   };
 
-  // KML coordinate parser (preserves distinct placemark/LineString segments)
+  // 3. Process database coordinates into clean flat { lat, lng, name } array
+  const processDatabaseCoordinates = (rawCoords) => {
+    return normalizeCoordinates(rawCoords).map(({ lat, lng, name }) => ({
+      lat,
+      lng,
+      name,
+    }));
+  };
+
+  // KML coordinate parser returning normalized { lat, lng, name } points
   const parseKmlCoordinatesRaw = (kmlText) => {
     try {
       const parser = new DOMParser();
       const xmlDoc = parser.parseFromString(kmlText, "text/xml");
       const coordNodes = xmlDoc.getElementsByTagName("coordinates");
-      const segments = [];
+      const rawPoints = [];
 
       for (let i = 0; i < coordNodes.length; i++) {
         const rawCoords = coordNodes[i].textContent.trim().split(/\s+/);
-        const currentSegment = [];
 
         rawCoords.forEach((coordStr) => {
           const parts = coordStr.split(",");
@@ -194,25 +277,23 @@ export default function UploadKml() {
             const lng = parseFloat(parts[0]);
             const lat = parseFloat(parts[1]);
             if (!isNaN(lat) && !isNaN(lng)) {
-              currentSegment.push([lat, lng]);
+              rawPoints.push({
+                lat,
+                lng,
+                seg: i,
+                name: "",
+                isNew: false,
+              });
             }
           }
         });
-
-        if (currentSegment.length > 0) {
-          // Remove loop closure point if start and end are identical
-          if (currentSegment.length > 2) {
-            const first = currentSegment[0];
-            const last = currentSegment[currentSegment.length - 1];
-            if (first[0] === last[0] && first[1] === last[1]) {
-              currentSegment.pop();
-            }
-          }
-          segments.push(currentSegment);
-        }
       }
 
-      return segments;
+      return normalizeCoordinates(rawPoints).map(({ lat, lng, name }) => ({
+        lat,
+        lng,
+        name,
+      }));
     } catch (err) {
       console.warn("Failed to parse KML coordinates:", err);
       return [];
@@ -272,21 +353,19 @@ export default function UploadKml() {
     }
   };
 
-  // Show Route (Fetch from Database and render on fleet map)
+  // Show Route (Fetch from Database or Local KML and render on fleet map)
   const handleShowRoute = async () => {
     const targetRouteName = routeNameInput.trim() || searchTerm.trim();
 
     // Scenario A: Local KML File is selected -> Parse and preview on map
     if (fileContent) {
-      const segments = parseKmlCoordinatesRaw(fileContent);
-      setParsedLocations(segments);
+      const points = parseKmlCoordinatesRaw(fileContent);
+      setParsedLocations(points);
 
-      const totalPoints = segments.reduce((sum, seg) => sum + seg.length, 0);
-
-      if (totalPoints > 0) {
+      if (points.length > 0) {
         setStatusMessage({
           type: "success",
-          text: `Loaded route preview from local KML file (${segments.length} segments, ${totalPoints} points).`,
+          text: `Loaded route preview from local KML file (${points.length} points).`,
         });
       } else {
         setStatusMessage({
@@ -326,12 +405,10 @@ export default function UploadKml() {
         setRouteNameInput(routeData.route_name || targetRouteName);
         setActiveRouteId(routeData.id || null);
 
-        const finalSegments = processDatabaseCoordinates(routeData.coordinates);
-        setParsedLocations(finalSegments);
+        const cleanPoints = processDatabaseCoordinates(routeData.coordinates);
+        setParsedLocations(cleanPoints);
 
-        const totalPoints = finalSegments.reduce((sum, seg) => sum + seg.length, 0);
-
-        if (totalPoints === 0) {
+        if (cleanPoints.length === 0) {
           setStatusMessage({
             type: "error",
             text: `Route "${routeData.route_name || targetRouteName}" fetched from database, but has 0 coordinate points.`,
@@ -339,7 +416,7 @@ export default function UploadKml() {
         } else {
           setStatusMessage({
             type: "success",
-            text: `Loaded route "${routeData.route_name || targetRouteName}" (${totalPoints} points) onto map!`,
+            text: `Loaded route "${routeData.route_name || targetRouteName}" (${cleanPoints.length} points) onto map!`,
           });
         }
       } else {
@@ -358,7 +435,7 @@ export default function UploadKml() {
       setIsLoading(false);
     }
   };
-  
+
   const handleDeleteRoute = async () => {
     if (!activeRouteId && !selectedVehicleId) {
       setStatusMessage({ type: "error", text: "Please select a route or vehicle to delete." });
@@ -371,6 +448,7 @@ export default function UploadKml() {
       await deleteAssignedRoute(activeRouteId || selectedVehicleId);
 
       setFile(null);
+      setFileContent("");
       setRouteNameInput("");
       setSearchTerm("");
       setActiveRouteId(null);
@@ -395,16 +473,12 @@ export default function UploadKml() {
     }
   };
 
-  const totalPointCount = parsedLocations.reduce(
-    (acc, seg) => acc + (Array.isArray(seg) ? seg.length : 0),
-    0
-  );
+  const totalPointCount = Array.isArray(parsedLocations) ? parsedLocations.length : 0;
 
   return (
     <div className="flex flex-col space-y-4">
       {/* Control Action Bar */}
       <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex flex-wrap items-end gap-6">
-        
         {/* Route Name Input with Autosuggest */}
         <div className="relative flex flex-col flex-1 min-w-[220px]" ref={dropdownRef}>
           <label className="text-xs font-semibold text-gray-600 mb-1">
@@ -417,6 +491,7 @@ export default function UploadKml() {
             onChange={(e) => {
               setRouteNameInput(e.target.value);
               setSearchTerm(e.target.value);
+              setActiveRouteId(null);
               setIsDropdownOpen(true);
             }}
             onFocus={() => setIsDropdownOpen(true)}
@@ -513,10 +588,11 @@ export default function UploadKml() {
           Route Preview {totalPointCount > 0 && `(${totalPointCount} points)`}
         </h2>
         <MapView
-          key={`map-key-${totalPointCount}`}
+          key={`map-key-${activeRouteId || "local"}-${totalPointCount}-${parsedLocations[0]?.lat ?? ""}-${parsedLocations[0]?.lng ?? ""}`}
           locations={parsedLocations}
-          height="500px"
+          height="700px"
           autoFitBounds={true}
+          editable={false}
         />
       </div>
     </div>
