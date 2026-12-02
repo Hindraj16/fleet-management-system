@@ -7,6 +7,8 @@ from django.db.models import Q
 import json
 from .models import Vehicle, GPSLocation, Route, RouteHistory 
 from .serializers import VehicleSerializer, GPSLocationSerializer, RouteSerializer, RouteHistorySerializer
+
+
 class VehicleViewSet(viewsets.ModelViewSet):
     queryset = Vehicle.objects.all().order_by("-created_at")
     serializer_class = VehicleSerializer
@@ -21,7 +23,7 @@ class GPSLocationViewSet(viewsets.ModelViewSet):
     ordering = ["-gps_timestamp"]
 
 
-    @api_view(["POST"])
+    @action(detail=False, methods=["post"], url_path="receive-gps")
     def receive_gps(request):
         imei = request.data.get("imei")
         latitude = request.data.get("latitude")
@@ -278,76 +280,154 @@ class RouteViewSet(viewsets.ModelViewSet):
     
 class AssignedRouteViewSet(viewsets.ModelViewSet):
     queryset = Route.objects.select_related('assign_vehicle').all()
-    serializer_class = RouteSerializer  
+    serializer_class = RouteSerializer
 
     def create(self, request, *args, **kwargs):
-        vehicle_input = request.data.get("vehicle")
-        route_input = request.data.get("route")
+        vehicle_input = request.data.get("vehicle") or request.data.get("assign_vehicle")
+        route_input = request.data.get("route") or request.data.get("route_name")
         status_input = request.data.get("status", "active")
 
         if not vehicle_input or not route_input:
-            return Response({"message": "Please select vehicle and route."}, status=status.HTTP_400_BAD_REQUEST)
-        
-        # Search vehicle
+            return Response(
+                {"message": "Please select vehicle and route."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        # 1. Search Vehicle (ID किंवा vehicle_number द्वारे)
         vehicle_str = str(vehicle_input).strip()
         vehicle = Vehicle.objects.filter(
-            Q(id=int(vehicle_str)) | Q(vehicle_number=vehicle_str) 
-            if vehicle_str.isdigit() 
-            else Q(vehicle_number=vehicle_str)
+            Q(id=int(vehicle_str)) | Q(vehicle_number__iexact=vehicle_str)
+            if vehicle_str.isdigit()
+            else Q(vehicle_number__iexact=vehicle_str)
         ).first()
-        
+
         if not vehicle:
-            return Response({"message": f"Vehicle '{vehicle_input}' not found."}, status=status.HTTP_404_NOT_FOUND)
-        
-        # Find the route from RouteHistory
+            return Response(
+                {"message": f"Vehicle '{vehicle_input}' not found."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        # 2. Search Route in RouteHistory
         route_str = str(route_input).strip()
         route_history = RouteHistory.objects.filter(
-            Q(id=int(route_str)) | Q(route_name=route_str) 
-            if route_str.isdigit() 
-            else Q(route_name=route_str)
+            Q(id=int(route_str)) | Q(route_name__iexact=route_str)
+            if route_str.isdigit()
+            else Q(route_name__iexact=route_str)
         ).first()
-        
+
         if not route_history:
-            return Response({"message": f"Route '{route_input}' not found."}, status=status.HTTP_404_NOT_FOUND)
-        
+            return Response(
+                {"message": f"Route '{route_input}' not found in Route History."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        # 3. हा route आधीच दुसऱ्या कोणत्याही vehicle ला assign आहे का तपासा
+        assigned_to_other_vehicle = (
+            Route.objects.filter(
+                route_name__iexact=route_history.route_name,
+                assign_vehicle__isnull=False,
+            )
+            .exclude(assign_vehicle=vehicle)
+            .select_related('assign_vehicle')
+            .first()
+        )
+
+        if assigned_to_other_vehicle:
+            other_veh_name = getattr(
+                assigned_to_other_vehicle.assign_vehicle,
+                'vehicle_number',
+                assigned_to_other_vehicle.assign_vehicle_id,
+            )
+            return Response(
+                {
+                    "message": f"Route '{route_history.route_name}' is already assigned to vehicle '{other_veh_name}'."
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         final_coordinates = getattr(route_history, 'coordinates', [])
-        
-        # Check if it is already assigned
+        file_obj = getattr(route_history, 'file', None) or getattr(route_history, 'kml_file', None)
+
+        # 4. आधी या गाडीला assign असलेला route किंवा unassigned record (NA) शोधा
         existing_assignment = Route.objects.filter(
-            assign_vehicle=vehicle, 
-            route_name=route_history.route_name
+            Q(assign_vehicle=vehicle) | Q(assign_vehicle__isnull=True),
+            route_name__iexact=route_history.route_name,
         ).first()
 
         if existing_assignment:
-            existing_assignment.status = 'active'
+            existing_assignment.assign_vehicle = vehicle
+            existing_assignment.status = status_input
+            if not existing_assignment.file and file_obj:
+                existing_assignment.file = file_obj
+            if not existing_assignment.coordinates and final_coordinates:
+                existing_assignment.coordinates = final_coordinates
+
             existing_assignment.save()
             serializer = self.get_serializer(existing_assignment)
-            return Response({"message": "Route Updated Successfully.", "data": serializer.data}, status=status.HTTP_200_OK)
-            
-            return Response({"message": f"Route '{route_history.route_name}' is already assigned to '{vehicle.vehicle_number}'."}, status=status.HTTP_400_BAD_REQUEST)
+            return Response(
+                {"message": "Route Assigned/Updated Successfully.", "data": serializer.data},
+                status=status.HTTP_200_OK,
+            )
 
-      
-            
-        # Create a new assignment without detailed_points
+        # 5. जर अजिबातच सापडला नाही तर नवीन assignment तयार करा
         assigned_route = Route.objects.create(
-            assign_vehicle=vehicle, 
-            route_name=route_history.route_name, 
-            file=getattr(route_history, 'file', None) or getattr(route_history, 'kml_file', None), 
+            assign_vehicle=vehicle,
+            route_name=route_history.route_name,
+            file=file_obj,
             coordinates=final_coordinates,
-            status=status_input if vehicle else 'unassigned'  
+            status=status_input,
         )
         serializer = self.get_serializer(assigned_route)
-        return Response({"message": "Route Assigned Successfully.", "data": serializer.data}, status=status.HTTP_201_CREATED)
+        return Response(
+            {"message": "Route Assigned Successfully.", "data": serializer.data},
+            status=status.HTTP_201_CREATED,
+        )
 
     def partial_update(self, request, *args, **kwargs):
         instance = self.get_object()
         status_input = request.data.get("status")
-        assign_vehicle_input = request.data.get("assign_vehicle")
 
-        if assign_vehicle_input is not None and not assign_vehicle_input:
-            instance.assign_vehicle = None
-            instance.status = 'unassigned'
-
+        if "assign_vehicle" in request.data:
+            assign_vehicle_input = request.data.get("assign_vehicle")
+            if not assign_vehicle_input:
+                instance.assign_vehicle = None
+                instance.status = 'unassigned'
+            else:
+                veh_str = str(assign_vehicle_input).strip()
+                vehicle = Vehicle.objects.filter(
+                    Q(id=int(veh_str)) | Q(vehicle_number__iexact=veh_str)
+                    if veh_str.isdigit()
+                    else Q(vehicle_number__iexact=veh_str)
+                ).first()
+                if not vehicle:
+                    return Response(
+                        {"message": f"Vehicle '{assign_vehicle_input}' not found."},
+                        status=status.HTTP_404_NOT_FOUND,
+                    )
+                # दुसऱ्या vehicle ला आधीच हाच route_name assign असेल तर ब्लॉक करा
+                conflict = (
+                    Route.objects.filter(
+                        route_name__iexact=instance.route_name,
+                        assign_vehicle__isnull=False,
+                    )
+                    .exclude(pk=instance.pk)
+                    .exclude(assign_vehicle=vehicle)
+                    .select_related('assign_vehicle')
+                    .first()
+                )
+                if conflict:
+                    other_veh_name = getattr(
+                        conflict.assign_vehicle,
+                        'vehicle_number',
+                        conflict.assign_vehicle_id,
+                    )
+                    return Response(
+                        {
+                            "message": f"Route '{instance.route_name}' is already assigned to vehicle '{other_veh_name}'."
+                        },
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+                instance.assign_vehicle = vehicle
         if status_input is not None:
             instance.status = status_input
 
@@ -357,19 +437,15 @@ class AssignedRouteViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=['get'], url_path=r'by-vehicle/(?P<vehicle_identifier>[^/]+)')
     def get_by_vehicle(self, request, vehicle_identifier=None):
-        identifier_str = str(vehicle_identifier).strip()    
+        identifier_str = str(vehicle_identifier).strip()
         query = (
-            Q(assign_vehicle__id=int(identifier_str)) | Q(assign_vehicle__vehicle_number=identifier_str) 
-            if identifier_str.isdigit() 
-            else Q(assign_vehicle__vehicle_number=identifier_str)
+            Q(assign_vehicle__id=int(identifier_str))
+            | Q(assign_vehicle__vehicle_number__iexact=identifier_str)
+            if identifier_str.isdigit()
+            else Q(assign_vehicle__vehicle_number__iexact=identifier_str)
         )
-        
         assignments = Route.objects.filter(query).order_by('-updated_at')
-        
         if not assignments.exists():
-            print("No routes assigned to vehicle :",vehicle_identifier)
-            return Response({"detail": f"No routes assigned'{vehicle_identifier}'."}, status=status.HTTP_200_OK)
-        
-        
-        serializer = self.get_serializer(assignments, many=True)    
-        return Response(serializer.data, status=status.HTTP_200_OK)
+            return Response([], status=status.HTTP_200_OK)
+        serializer = self.get_serializer(assignments, many=True)
+        return Response(serializer.data, status=status.HTTP_200_OK) 
