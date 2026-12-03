@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   MapContainer,
   TileLayer,
@@ -8,9 +8,15 @@ import {
   useMap,
   useMapEvents,
 } from "react-leaflet";
+
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+
 import truckImage from "../assets/truck.png";
+
+// ==========================================
+// MAP ICONS
+// ==========================================
 
 const createEndIcon = () =>
   L.divIcon({
@@ -27,8 +33,7 @@ const createEndIcon = () =>
     iconAnchor: [9, 9],
   });
 
-// Red Point (Saved Route Point)
-const createRedDotIcon = (isSelected = false) =>
+const createRedDotIcon = () =>
   L.divIcon({
     className: "custom-red-dot",
     html: `<div style="
@@ -44,7 +49,6 @@ const createRedDotIcon = (isSelected = false) =>
     iconAnchor: [7, 7],
   });
 
-// Green Point (New Unsaved Point Added via Mouse Click/Table)
 const createGreenDotIcon = () =>
   L.divIcon({
     className: "custom-green-dot",
@@ -62,19 +66,18 @@ const createGreenDotIcon = () =>
     iconAnchor: [7, 7],
   });
 
-// Vertical Label Icon
 const createLabelIcon = (labelText) =>
   L.divIcon({
     className: "custom-route-label-badge",
     html: `<div style="
       color: #0b0a0a;
       font-size: 10px;
-      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
       font-weight: 700;
       padding: 4px 3px;
       border-radius: 4px;
       white-space: nowrap;
-      writing-mode: vertical-rl;    
+      writing-mode: vertical-rl;
       transform: rotate(180deg);
       display: inline-block;
       text-align: center;
@@ -85,7 +88,6 @@ const createLabelIcon = (labelText) =>
     iconAnchor: [11, 75],
   });
 
-// GPS Dot Icon for Tracking History (Blue Dots)
 const createGpsDotIcon = () =>
   L.divIcon({
     className: "custom-gps-dot",
@@ -101,94 +103,168 @@ const createGpsDotIcon = () =>
     iconAnchor: [5, 5],
   });
 
-// Standard Compass Bearing Calculation
-function calculateBearing(lat1, lon1, lat2, lon2) {
-  const toRad = (deg) => (deg * Math.PI) / 180;
-  const toDeg = (rad) => (rad * 180) / Math.PI;
+// ==========================================
+// TRUCK ICON
+// ==========================================
 
-  const dLon = toRad(lon2 - lon1);
-  const y = Math.sin(dLon) * Math.cos(toRad(lat2));
-  const x =
-    Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) -
-    Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(dLon);
-
-  let brng = toDeg(Math.atan2(y, x));
-  return (brng + 360) % 360;
-}
-
-// Distance helper
-function getDistanceMeters(lat1, lon1, lat2, lon2) {
-  const R = 6371e3;
-  const φ1 = (lat1 * Math.PI) / 180;
-  const φ2 = (lat2 * Math.PI) / 180;
-  const Δφ = ((lat2 - lat1) * Math.PI) / 180;
-  const Δλ = ((lon2 - lon1) * Math.PI) / 180;
-
-  const a =
-    Math.sin(Δφ / 2) * Math.sin(Δφ / 2) +
-    Math.cos(φ1) * Math.cos(φ2) * Math.sin(Δλ / 2) * Math.sin(Δλ / 2);
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  return R * c;
-}
-
-// Truck Icon with rotation mapping
 const createTruckIcon = (heading = 0) =>
   L.divIcon({
     className: "truck-map-marker",
-    html: `<div style="
-      width: 48px;
-      height: 80px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: transparent;
-    ">
-      <img
-        src="${truckImage}"
-        alt="Vehicle"
-        style="
-          width: 48px;
-          height: 80px;
-          object-fit: contain;
-          background: transparent;
-          transform: rotate(${heading}deg);
-          transform-origin: center center;
-          filter: drop-shadow(0 2px 2px rgba(0,0,0,0.35));
-        "
-      />
-    </div>`,
+    html: `
+      <div style="
+        width: 48px;
+        height: 80px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: transparent;
+      ">
+        <img
+          src="${truckImage}"
+          alt="Vehicle"
+          style="
+            width: 48px;
+            height: 80px;
+            object-fit: contain;
+            background: transparent;
+            transform: rotate(${heading}deg);
+            transform-origin: center center;
+            filter: drop-shadow(0 2px 2px rgba(0,0,0,0.35));
+          "
+        />
+      </div>
+    `,
     iconSize: [48, 80],
     iconAnchor: [24, 40],
     popupAnchor: [0, -40],
   });
 
+// ==========================================
+// DISTANCE AND BEARING
+// ==========================================
+
+function calculateBearing(lat1, lon1, lat2, lon2) {
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const toDeg = (rad) => (rad * 180) / Math.PI;
+
+  const dLon = toRad(lon2 - lon1);
+
+  const y =
+    Math.sin(dLon) * Math.cos(toRad(lat2));
+
+  const x =
+    Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) -
+    Math.sin(toRad(lat1)) *
+      Math.cos(toRad(lat2)) *
+      Math.cos(dLon);
+
+  const brng = toDeg(Math.atan2(y, x));
+
+  return (brng + 360) % 360;
+}
+
+function getDistanceMeters(lat1, lon1, lat2, lon2) {
+  const R = 6371e3;
+
+  const phi1 = (lat1 * Math.PI) / 180;
+  const phi2 = (lat2 * Math.PI) / 180;
+
+  const deltaPhi = ((lat2 - lat1) * Math.PI) / 180;
+  const deltaLambda = ((lon2 - lon1) * Math.PI) / 180;
+
+  const a =
+    Math.sin(deltaPhi / 2) ** 2 +
+    Math.cos(phi1) *
+      Math.cos(phi2) *
+      Math.sin(deltaLambda / 2) ** 2;
+
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+
+  return R * c;
+}
+
+// ==========================================
+// MAP CLICK HANDLER
+// ==========================================
+
 function MapClickHandler({ onMapClick, isDraggingRef }) {
   useMapEvents({
     click(e) {
-      if (isDraggingRef && isDraggingRef.current) return; 
-      if (onMapClick) { 
+      if (isDraggingRef?.current) return;
+
+      if (onMapClick) {
         onMapClick(e.latlng.lat, e.latlng.lng);
       }
     },
   });
+
   return null;
 }
 
-// Map auto-center route
+// ==========================================
+// MAP RESIZE HANDLER
+// ==========================================
+
+function MapResizeHandler() {
+  const map = useMap();
+
+  useEffect(() => {
+    const resizeMap = () => {
+      map.invalidateSize({
+        animate: false,
+        pan: false,
+      });
+    };
+
+    resizeMap();
+
+    const observer = new ResizeObserver(resizeMap);
+
+    observer.observe(map.getContainer());
+
+    return () => {
+      observer.disconnect();
+    };
+  }, [map]);
+
+  return null;
+}
+
+// ==========================================
+// ROUTE RECENTER
+// ==========================================
+
 function RecenterMap({ locations = [], fitKey = 0 }) {
   const map = useMap();
+
   const prevFitKeyRef = useRef(fitKey);
 
   useEffect(() => {
     if (!locations || locations.length === 0) return;
-    if (fitKey !== prevFitKeyRef.current || fitKey > 0) {
+
+    if (
+      fitKey !== prevFitKeyRef.current ||
+      fitKey > 0
+    ) {
       const validPoints = locations
-        .filter((loc) => loc && !isNaN(loc.lat ?? loc[0]) && !isNaN(loc.lng ?? loc[1]))
-        .map((loc) => [loc.lat ?? loc[0], loc.lng ?? loc[1]]);
+        .filter(
+          (loc) =>
+            loc &&
+            !isNaN(loc.lat ?? loc[0]) &&
+            !isNaN(loc.lng ?? loc[1])
+        )
+        .map((loc) => [
+          loc.lat ?? loc[0],
+          loc.lng ?? loc[1],
+        ]);
 
       if (validPoints.length > 0) {
-        map.fitBounds(validPoints, { padding: [40, 40], maxZoom: 17 });
+        map.fitBounds(validPoints, {
+          padding: [40, 40],
+          maxZoom: 17,
+        });
       }
+
       prevFitKeyRef.current = fitKey;
     }
   }, [fitKey, locations, map]);
@@ -196,35 +272,63 @@ function RecenterMap({ locations = [], fitKey = 0 }) {
   return null;
 }
 
-function AutoRecenter({ segments, autoFitBounds, activePoint, highlightedCoords }) {
+// ==========================================
+// AUTO RECENTER
+// ==========================================
+
+function AutoRecenter({
+  segments,
+  autoFitBounds,
+  activePoint,
+  highlightedCoords,
+}) {
   const map = useMap();
 
   useEffect(() => {
-    map.invalidateSize();
     if (highlightedCoords) {
-      map.setView(highlightedCoords, 17, { animate: true });
+      map.setView(highlightedCoords, 17, {
+        animate: true,
+      });
       return;
     }
+
     if (activePoint) {
-      map.setView(activePoint, map.getZoom(), { animate: true });
+      map.setView(activePoint, map.getZoom(), {
+        animate: true,
+      });
       return;
     }
 
     const allPoints = segments.flat(1);
+
     if (autoFitBounds && allPoints.length > 0) {
       try {
         const bounds = L.latLngBounds(allPoints);
+
         if (bounds.isValid()) {
-          map.fitBounds(bounds, { padding: [40, 40], maxZoom: 18 });
+          map.fitBounds(bounds, {
+            padding: [40, 40],
+            maxZoom: 18,
+          });
         }
       } catch (err) {
         console.warn("Could not fit map bounds:", err);
       }
     }
-  }, [segments, autoFitBounds, activePoint, highlightedCoords, map]);
+  }, [
+    segments,
+    autoFitBounds,
+    activePoint,
+    highlightedCoords,
+    map,
+  ]);
 
   return null;
 }
+
+// ==========================================
+// MAIN MAP COMPONENT
+// ==========================================
 
 export default function MapView({
   locations = [],
@@ -246,8 +350,13 @@ export default function MapView({
   isDraggingRef = null,
 }) {
 
+  // ========================================
+  // PARSE GPS / ROUTE POINT
+  // ========================================
+
   const parsePoint = (pt) => {
     if (!pt) return null;
+
     let v1 = null;
     let v2 = null;
     let nameVal = "";
@@ -255,48 +364,83 @@ export default function MapView({
     if (Array.isArray(pt) && pt.length >= 2) {
       v1 = Number(pt[0]);
       v2 = Number(pt[1]);
-      if (pt.length > 2) nameVal = pt[2] || ""; 
-    } else if (typeof pt === "object" && pt !== null) {
+      if (pt.length > 2) nameVal = pt[2] || "";
+    } else if (typeof pt === "object") {
       nameVal = pt.name || pt.type || "";
+
       if (pt.lat !== undefined && pt.lng !== undefined) {
         v1 = Number(pt.lat);
         v2 = Number(pt.lng);
-      } else if (pt.latitude !== undefined && pt.longitude !== undefined) {
+      } else if (
+        pt.latitude !== undefined &&
+        pt.longitude !== undefined
+      ) {
         v1 = Number(pt.latitude);
         v2 = Number(pt.longitude);
       }
     }
-    if (v1 === null || v2 === null || isNaN(v1) || isNaN(v2)) return null;
+
+    if (
+      v1 === null ||
+      v2 === null ||
+      isNaN(v1) ||
+      isNaN(v2)
+    ) {
+      return null;
+    }
+
     let lat = v1;
     let lng = v2;
+
     if (Math.abs(v1) > 35 && Math.abs(v2) <= 35) {
       lat = v2;
       lng = v1;
     }
-    if (Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && (lat !== 0 || lng !== 0)) {
+
+    if (
+      Math.abs(lat) <= 90 &&
+      Math.abs(lng) <= 180 &&
+      (lat !== 0 || lng !== 0)
+    ) {
       return { lat, lng, name: nameVal };
     }
+
     return null;
   };
 
+  // ========================================
+  // PROCESS ROUTE SEGMENTS
+  // ========================================
+
   const processSegments = (data) => {
     if (!data) return [];
+
     let parsed = data;
+
     if (typeof data === "string") {
       try {
         parsed = JSON.parse(data);
-      } catch (e) {
+      } catch {
         return [];
       }
     }
 
     let rawList = [];
+
     if (Array.isArray(parsed)) {
       rawList = parsed;
     } else if (parsed && typeof parsed === "object") {
-      if (parsed.features && Array.isArray(parsed.features)) {
-        rawList = parsed.features.flatMap((f) => f.geometry?.coordinates || []);
-      } else if (parsed.coordinates && Array.isArray(parsed.coordinates)) {
+      if (
+        parsed.features &&
+        Array.isArray(parsed.features)
+      ) {
+        rawList = parsed.features.flatMap(
+          (f) => f.geometry?.coordinates || []
+        );
+      } else if (
+        parsed.coordinates &&
+        Array.isArray(parsed.coordinates)
+      ) {
         rawList = parsed.coordinates;
       }
     }
@@ -304,19 +448,35 @@ export default function MapView({
     const flatPoints = rawList.flat(Infinity);
     const validPoints = [];
 
-    if (typeof flatPoints[0] === "number" && typeof flatPoints[1] === "number") {
+    if (
+      typeof flatPoints[0] === "number" &&
+      typeof flatPoints[1] === "number"
+    ) {
       for (let i = 0; i < flatPoints.length - 1; i += 2) {
-        const pt = parsePoint([flatPoints[i], flatPoints[i + 1]]);
-        if (pt) validPoints.push([pt.lat, pt.lng]);
+        const pt = parsePoint([
+          flatPoints[i],
+          flatPoints[i + 1],
+        ]);
+
+        if (pt) {
+          validPoints.push([pt.lat, pt.lng]);
+        }
       }
     } else {
       flatPoints.forEach((item) => {
         const pt = parsePoint(item);
-        if (pt) validPoints.push([pt.lat, pt.lng]);
+
+        if (pt) {
+          validPoints.push([pt.lat, pt.lng]);
+        }
       });
     }
 
-    if (validPoints.length < 2) return validPoints.length === 1 ? [[validPoints[0]]] : [];
+    if (validPoints.length < 2) {
+      return validPoints.length === 1
+        ? [[validPoints[0]]]
+        : [];
+    }
 
     const splitSegments = [];
     let currentSegment = [validPoints[0]];
@@ -325,11 +485,18 @@ export default function MapView({
       const prev = validPoints[i - 1];
       const curr = validPoints[i];
 
-      const dist = getDistanceMeters(prev[0], prev[1], curr[0], curr[1]); 
+      const dist = getDistanceMeters(
+        prev[0],
+        prev[1],
+        curr[0],
+        curr[1]
+      );
+
       if (dist > maxJumpMeters) {
         if (currentSegment.length > 1) {
           splitSegments.push(currentSegment);
         }
+
         currentSegment = [curr];
       } else {
         currentSegment.push(curr);
@@ -344,24 +511,48 @@ export default function MapView({
   };
 
   const segments = processSegments(locations);
+
   const allPoints = segments.flat(1);
+
   const firstPoint = allPoints[0] || null;
-  const lastPoint = allPoints.length > 0 ? allPoints[allPoints.length - 1] : null;
 
   let highlightedCoords = null;
-  if (highlightedIndex !== null && locations[highlightedIndex]) {
+
+  if (
+    highlightedIndex !== null &&
+    locations[highlightedIndex]
+  ) {
     const p = parsePoint(locations[highlightedIndex]);
-    if (p) highlightedCoords = [p.lat, p.lng];
+
+    if (p) {
+      highlightedCoords = [p.lat, p.lng];
+    }
   }
 
   const activeObj = parsePoint(activePoint);
-  const extractedActive = activeObj ? [activeObj.lat, activeObj.lng] : null;
-  const mapCenter = highlightedCoords || extractedActive || firstPoint || [18.5204, 73.8567];
-  const processedMarkers = Array.isArray(markers) ? markers : [];
 
-  // Robust heading calculation with chronological sorting
+  const extractedActive = activeObj
+    ? [activeObj.lat, activeObj.lng]
+    : null;
+
+  // Default map center when no GPS data exists
+  const mapCenter =
+    highlightedCoords ||
+    extractedActive ||
+    firstPoint ||
+    [18.5204, 73.8567];
+
+  const processedMarkers = Array.isArray(markers)
+    ? markers
+    : [];
+
+  // ========================================
+  // TRUCK DIRECTION
+  // ========================================
+
   let truckHeading = 0;
-  if (activePoint) {
+
+  if (activePoint && activeObj) {
     const directHeading = Number(
       activePoint?.heading ??
       activePoint?.course ??
@@ -370,21 +561,47 @@ export default function MapView({
       activePoint?.bearing
     );
 
-    if (!isNaN(directHeading)) {
-      truckHeading = directHeading;
-    } else if (activeObj) {
+    if (
+      activePoint?.heading !== undefined ||
+      activePoint?.course !== undefined ||
+      activePoint?.angle !== undefined ||
+      activePoint?.dir !== undefined ||
+      activePoint?.bearing !== undefined
+    ) {
+      if (Number.isFinite(directHeading)) {
+        truckHeading = directHeading;
+      }
+    } else {
       const allTrackPoints = [
         ...processedMarkers.map((item, idx) => {
           const pt = parsePoint(item);
+
           if (!pt) return null;
-          const ts = item?.gps_timestamp ? new Date(item.gps_timestamp).getTime() : idx;
-          return { ...pt, timestamp: ts };
+
+          const ts = item?.gps_timestamp
+            ? new Date(item.gps_timestamp).getTime()
+            : idx;
+
+          return {
+            ...pt,
+            timestamp: ts,
+          };
         }),
-        { ...activeObj, timestamp: activePoint?.gps_timestamp ? new Date(activePoint.gps_timestamp).getTime() : Date.now() }
-      ].filter(Boolean).sort((a, b) => a.timestamp - b.timestamp);
+
+        {
+          ...activeObj,
+          timestamp: activePoint?.gps_timestamp
+            ? new Date(activePoint.gps_timestamp).getTime()
+            : Date.now(),
+        },
+      ]
+        .filter(Boolean)
+        .sort((a, b) => a.timestamp - b.timestamp);
 
       const currentIndex = allTrackPoints.findIndex(
-        (p) => Math.abs(p.lat - activeObj.lat) < 0.000001 && Math.abs(p.lng - activeObj.lng) < 0.000001
+        (p) =>
+          Math.abs(p.lat - activeObj.lat) < 0.000001 &&
+          Math.abs(p.lng - activeObj.lng) < 0.000001
       );
 
       let prevPoint = null;
@@ -392,8 +609,15 @@ export default function MapView({
 
       if (currentIndex > 0) {
         currPoint = allTrackPoints[currentIndex];
+
         for (let i = currentIndex - 1; i >= 0; i--) {
-          const dist = getDistanceMeters(allTrackPoints[i].lat, allTrackPoints[i].lng, currPoint.lat, currPoint.lng);
+          const dist = getDistanceMeters(
+            allTrackPoints[i].lat,
+            allTrackPoints[i].lng,
+            currPoint.lat,
+            currPoint.lng
+          );
+
           if (dist > 1) {
             prevPoint = allTrackPoints[i];
             break;
@@ -407,47 +631,90 @@ export default function MapView({
       }
 
       if (prevPoint && currPoint) {
-        truckHeading = calculateBearing(prevPoint.lat, prevPoint.lng, currPoint.lat, currPoint.lng);
+        truckHeading = calculateBearing(
+          prevPoint.lat,
+          prevPoint.lng,
+          currPoint.lat,
+          currPoint.lng
+        );
       }
     }
   }
 
-  const activeTruckIcon = customIcon || createTruckIcon(truckHeading);
+  const activeTruckIcon =
+    customIcon || createTruckIcon(truckHeading);
+
+  // ========================================
+  // MAP VIEW
+  // ========================================
 
   return (
     <div
-      style={{ height }}
-      className="w-full rounded-xl overflow-hidden shadow-md border border-gray-100 relative z-0"
+      style={{
+        height,
+        width: "100%",
+        minHeight: 250,
+        position: "relative",
+      }}
+      className="
+        rounded-xl overflow-hidden
+        shadow-sm border border-gray-200
+        bg-gray-100 z-0
+      "
     >
+
       <MapContainer
         center={mapCenter}
         zoom={zoom}
         minZoom={minZoom}
         maxZoom={maxZoom}
-        className="h-full w-full"
         scrollWheelZoom={true}
-        style={
-          {width: "100%",height: height || "100%",}
-        }
+        className="h-full w-full"
+        style={{
+          height: "100%",
+          width: "100%",
+          minHeight: 250,
+          background: "#e5e7eb",
+        }}
       >
+
+        {/* =================================
+            OPENSTREETMAP BACKGROUND
+        ================================= */}
+
         <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/">OpenStreetMap</a>'
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           maxZoom={19}
           maxNativeZoom={19}
+          keepBuffer={4}
         />
 
-        <MapClickHandler onMapClick={onMapClick} isDraggingRef={isDraggingRef} />
-        <RecenterMap locations={locations} fitKey={fitKey} />
+        {/* MAP RESIZE */}
+        <MapResizeHandler />
+
+        {/* MAP CLICK */}
+        <MapClickHandler
+          onMapClick={onMapClick}
+          isDraggingRef={isDraggingRef}
+        />
+
+        {/* RECENTER */}
+        <RecenterMap
+          locations={locations}
+          fitKey={fitKey}
+        />
 
         <AutoRecenter
           segments={segments}
-          autoFitBounds={autoFitBounds && highlightedIndex === null}
+          autoFitBounds={
+            autoFitBounds && highlightedIndex === null
+          }
           activePoint={extractedActive}
           highlightedCoords={highlightedCoords}
         />
 
-        {/* Route Polyline Line */}
+        {/* ROUTE POLYLINES */}
         {segments.map((segmentCoords, index) => (
           <Polyline
             key={`route-seg-${index}-${segmentCoords.length}`}
@@ -458,19 +725,29 @@ export default function MapView({
           />
         ))}
 
-        {/* Render GPS Tracking Dots from markers prop */}
+        {/* GPS HISTORY DOTS */}
         {processedMarkers.map((item, idx) => {
           const pt = parsePoint(item);
+
           if (!pt) return null;
+
           const pos = [pt.lat, pt.lng];
 
-          const speedVal = item?.speed !== undefined ? item.speed : "0.0";
+          const speedVal =
+            item?.speed !== undefined
+              ? item.speed
+              : "0.0";
+
           let dateVal = "N/A";
           let timeVal = "N/A";
 
           if (item?.gps_timestamp) {
             const d = new Date(item.gps_timestamp);
-            dateVal = d.toLocaleDateString("en-GB", { timeZone: "UTC" });
+
+            dateVal = d.toLocaleDateString("en-GB", {
+              timeZone: "UTC",
+            });
+
             timeVal = d.toLocaleTimeString("en-US", {
               timeZone: "UTC",
               hour: "2-digit",
@@ -481,75 +758,132 @@ export default function MapView({
           }
 
           return (
-            <Marker key={`gps-dot-${idx}`} position={pos} icon={createGpsDotIcon()}>
+            <Marker
+              key={`gps-dot-${idx}`}
+              position={pos}
+              icon={createGpsDotIcon()}
+            >
               <Popup>
                 <div className="text-xs space-y-1">
-                  <span><strong>Lat:</strong> {pos[0].toFixed(5)}</span><br />
-                  <span><strong>Lng:</strong> {pos[1].toFixed(5)}</span><br />
-                  <span><strong>Speed:</strong> {speedVal} km/h</span><br />
-                  <span><strong>Date:</strong> {dateVal}</span><br />
-                  <span><strong>Time:</strong> {timeVal}</span>
+                  <span>
+                    <strong>Lat:</strong> {pos[0].toFixed(5)}
+                  </span>
+                  <br />
+
+                  <span>
+                    <strong>Lng:</strong> {pos[1].toFixed(5)}
+                  </span>
+                  <br />
+
+                  <span>
+                    <strong>Speed:</strong> {speedVal} km/h
+                  </span>
+                  <br />
+
+                  <span>
+                    <strong>Date:</strong> {dateVal}
+                  </span>
+                  <br />
+
+                  <span>
+                    <strong>Time:</strong> {timeVal}
+                  </span>
                 </div>
               </Popup>
             </Marker>
           );
         })}
 
-        {/* Route Editable Red/Green Dots for EditKMLFile */}
+        {/* EDITABLE ROUTE POINTS */}
         {editable &&
           locations.map((item, idx) => {
             const pt = parsePoint(item);
+
             if (!pt) return null;
+
             const pos = [pt.lat, pt.lng];
 
             const isNew = item.isNew === true;
-            const isSelected = highlightedIndex === idx;
 
             return (
               <Marker
                 key={`route-dot-${idx}-${pos[0]}-${pos[1]}`}
                 position={pos}
                 draggable={true}
-                icon={isNew ? createGreenDotIcon() : createRedDotIcon(isSelected)}
+                icon={
+                  isNew
+                    ? createGreenDotIcon()
+                    : createRedDotIcon()
+                }
                 eventHandlers={{
                   click: (e) => {
                     L.DomEvent.stopPropagation(e);
+
                     if (onSelectPoint) {
                       onSelectPoint(idx);
                     }
                   },
-                  mousedown: (e) => L.DomEvent.stopPropagation(e),
+
+                  mousedown: (e) =>
+                    L.DomEvent.stopPropagation(e),
+
                   dragstart: (e) => {
                     L.DomEvent.stopPropagation(e);
-                    if (isDraggingRef) isDraggingRef.current = true;
+
+                    if (isDraggingRef) {
+                      isDraggingRef.current = true;
+                    }
                   },
+
                   dragend: (e) => {
                     L.DomEvent.stopPropagation(e);
-                    const newLatLng = e.target.getLatLng();
+
+                    const newLatLng =
+                      e.target.getLatLng();
+
                     if (onPointDrag) {
-                      onPointDrag(idx, newLatLng.lat, newLatLng.lng);
+                      onPointDrag(
+                        idx,
+                        newLatLng.lat,
+                        newLatLng.lng
+                      );
                     }
+
                     setTimeout(() => {
-                      if (isDraggingRef) isDraggingRef.current = false;
+                      if (isDraggingRef) {
+                        isDraggingRef.current = false;
+                      }
                     }, 200);
                   },
                 }}
               >
                 <Popup>
                   <div className="text-xs space-y-1">
-                    <p className="font-bold text-gray-800">Point: {idx + 1}</p>
-                    <p><strong>Type/Name:</strong> {pt.name && pt.name.trim() !== "" ? pt.name : "N/A"}</p>
+                    <p className="font-bold text-gray-800">
+                      Point: {idx + 1}
+                    </p>
+
+                    <p>
+                      <strong>Type/Name:</strong>{" "}
+                      {pt.name?.trim() || "N/A"}
+                    </p>
                   </div>
                 </Popup>
               </Marker>
             );
           })}
-        
-        {/* Labels for Custom Names */}
+
+        {/* CUSTOM ROUTE LABELS */}
         {locations.map((item, idx) => {
           const pt = parsePoint(item);
+
           if (!pt) return null;
-          const nameText = (item.name || pt.name || "").trim();
+
+          const nameText = (
+            item.name ||
+            pt.name ||
+            ""
+          ).trim();
 
           if (
             !nameText ||
@@ -568,7 +902,7 @@ export default function MapView({
           );
         })}
 
-        {/* Active Vehicle Movement Marker */}
+        {/* ACTIVE VEHICLE TRUCK */}
         {extractedActive && (
           <Marker
             position={extractedActive}
@@ -578,26 +912,39 @@ export default function MapView({
             <Popup>
               <div className="text-sm space-y-1">
                 <p className="font-bold text-gray-800">
-                  Vehicle ID: {activePoint?.vehicle ?? activePoint?.vehicle_id ?? "Selected vehicle"}
+                  Vehicle ID:{" "}
+                  {activePoint?.vehicle ??
+                    activePoint?.vehicle_id ??
+                    "Selected vehicle"}
                 </p>
+
                 <p className="text-blue-600 font-semibold">
                   Speed: {activePoint?.speed ?? 0} km/h
                 </p>
+
                 <p>
-                  <strong>Latitude:</strong> {extractedActive[0].toFixed(6)}
+                  <strong>Latitude:</strong>{" "}
+                  {extractedActive[0].toFixed(6)}
                 </p>
+
                 <p>
-                  <strong>Longitude:</strong> {extractedActive[1].toFixed(6)}
+                  <strong>Longitude:</strong>{" "}
+                  {extractedActive[1].toFixed(6)}
                 </p>
+
                 {activePoint?.gps_timestamp && (
                   <p>
-                    <strong>GPS time:</strong> {new Date(activePoint.gps_timestamp).toLocaleString()}
+                    <strong>GPS time:</strong>{" "}
+                    {new Date(
+                      activePoint.gps_timestamp
+                    ).toLocaleString()}
                   </p>
                 )}
               </div>
             </Popup>
           </Marker>
         )}
+
       </MapContainer>
     </div>
   );
