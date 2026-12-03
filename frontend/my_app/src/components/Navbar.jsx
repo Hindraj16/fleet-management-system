@@ -1,63 +1,95 @@
-import React from "react";
+
+import React, { useState } from "react";
 import { NavLink } from "react-router-dom";
 
 export default function Navbar() {
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  const closeMenu = () => setMenuOpen(false);
+
   const linkClasses = ({ isActive }) =>
-    `px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+    `px-3 py-2 rounded-md text-xs sm:text-sm font-semibold whitespace-nowrap transition-all duration-200 ${
       isActive
-        ? "bg-blue-600 text-white font-semibold"
-        : "text-gray-300 hover:text-white hover:bg-gray-800"
+        ? "bg-blue-600 text-white"
+        : "text-gray-300 hover:text-white hover:bg-slate-800"
     }`;
 
-  
   return (
-    <nav className="w-full bg-slate-900 text-white shadow-md">
-      <div className="w-full px-3 py-2.5 sm:px-4 sm:py-3 lg:px-6">
+    <nav className="w-full bg-slate-900 text-white shadow-md sticky top-0 z-50">
 
-        {/* Logo */}
-        <div className="flex items-center justify-between">
-          <div className="bg-blue-600 px-3 py-2 rounded-md font-bold text-sm sm:text-base lg:text-lg whitespace-nowrap">
-            My Fleet App
-          </div>
-        </div>
+      <div className="w-full px-3 sm:px-5 lg:px-6">
 
-        {/* Navigation Links */}
-        <div className="mt-2 flex items-center gap-1.5 overflow-x-auto whitespace-nowrap scrollbar-hide sm:mt-0 sm:justify-end sm:gap-2 sm:-mt-9">
+        <div className="min-h-[60px] flex items-center justify-between">
 
+          {/* LOGO */}
           <NavLink
             to="/dashboard"
-            className={`${linkClasses} shrink-0 px-2.5 py-2 text-xs sm:px-3 sm:text-sm`}
+            onClick={closeMenu}
+            className="bg-blue-600 px-3 py-2 rounded-md font-bold text-sm hover:bg-blue-700 transition whitespace-nowrap"
           >
-            Dashboard
+            My Fleet App
           </NavLink>
 
-          <NavLink
-            to="/live"
-            className={`${linkClasses} shrink-0 px-2.5 py-2 text-xs sm:px-3 sm:text-sm`}
+          {/* MOBILE MENU BUTTON */}
+          <button
+            type="button"
+            onClick={() => setMenuOpen(!menuOpen)}
+            className="lg:hidden flex items-center justify-center w-9 h-9 rounded-md text-white text-xl hover:bg-slate-700"
+            aria-label={menuOpen ? "Close menu" : "Open menu"}
+            aria-expanded={menuOpen}
           >
-            Live Tracking
-          </NavLink>
+            {menuOpen ? "✕" : "☰"}
+          </button>
 
-          <NavLink
-            to="/history"
-            className={`${linkClasses} shrink-0 px-2.5 py-2 text-xs sm:px-3 sm:text-sm`}
+          {/* NAVIGATION LINKS */}
+          <div
+            className={`${
+              menuOpen ? "flex" : "hidden"
+            } absolute top-full left-0 w-full bg-slate-900 border-t border-slate-700
+            flex-col gap-2 p-3
+            lg:static lg:flex lg:flex-row lg:items-center lg:justify-end
+            lg:w-auto lg:border-0 lg:p-0 lg:gap-1`}
           >
-            History Playback
-          </NavLink>
+            <NavLink
+              to="/dashboard"
+              className={linkClasses}
+              onClick={closeMenu}
+            >
+              Dashboard
+            </NavLink>
 
-          <NavLink
-            to="/vehicledetails"
-            className={`${linkClasses} shrink-0 px-2.5 py-2 text-xs sm:px-3 sm:text-sm`}
-          >
-            Vehicle Details
-          </NavLink>
+            <NavLink
+              to="/live"
+              className={linkClasses}
+              onClick={closeMenu}
+            >
+              Live Tracking
+            </NavLink>
 
-          <NavLink
-            to="/assign-route"
-            className={`${linkClasses} shrink-0 px-2.5 py-2 text-xs sm:px-3 sm:text-sm`}
-          >
-            Assign Route
-          </NavLink>
+            <NavLink
+              to="/history"
+              className={linkClasses}
+              onClick={closeMenu}
+            >
+              History Playback
+            </NavLink>
+
+            <NavLink
+              to="/vehicledetails"
+              className={linkClasses}
+              onClick={closeMenu}
+            >
+              Vehicle Details
+            </NavLink>
+
+            <NavLink
+              to="/assign-route"
+              className={linkClasses}
+              onClick={closeMenu}
+            >
+              Assign Route
+            </NavLink>
+          </div>
 
         </div>
       </div>
