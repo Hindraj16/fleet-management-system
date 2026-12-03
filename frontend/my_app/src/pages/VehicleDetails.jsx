@@ -210,12 +210,6 @@ export default function VehicleDetails() {
         {/* Header Bar */}
         <div className="flex flex-wrap items-center justify-between gap-4 mb-2">
           <div>
-            <button
-              onClick={() => navigate("/dashboard")}
-              className="text-sm text-blue-600 hover:text-blue-800 font-medium mb-1 inline-flex items-center gap-1"
-            >
-              ← Back to Dashboard
-            </button>
             <h1 className="text-3xl font-bold text-gray-800">
               {id ? `Vehicle Details #${id}` : "Vehicle Management"}
             </h1>

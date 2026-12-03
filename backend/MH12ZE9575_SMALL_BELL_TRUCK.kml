@@ -1,0 +1,496 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+  <Document>
+    <name>MH12ZE9575 [SMALL BELL TRUCK]</name>
+    <Style id="lineStyle">
+      <LineStyle>
+        <color>ff0000ff</color>
+        <width>4</width>
+      </LineStyle>
+    </Style>
+    <Style id="pointStyle">
+      <IconStyle>
+        <color>ff00ff00</color>
+        <Icon>
+          <href>http://maps.google.com/mapfiles/kml/paddle/red-circle.png</href>
+        </Icon>
+      </IconStyle>
+    </Style>
+    <Placemark>
+      <styleUrl>#lineStyle</styleUrl>
+      <LineString>
+        <coordinates>73.914081,18.567986 73.914153,18.568501 73.914216,18.568949 73.913886,18.568993 73.913429,18.569055 73.912635,18.569146 73.912254,18.569186 73.911898,18.56926 73.911432,18.569429 73.911121,18.569477 73.911121,18.569497 73.911433,18.569461 73.911925,18.569284 73.912635,18.569158 73.913422,18.569079 73.913789,18.569036 73.914218,18.568972 73.914348,18.569685 73.913992,18.569746 73.913602,18.569819 73.913367,18.569851 73.913376,18.569868 73.913713,18.569818 73.914081,18.569749 73.914353,18.569703 73.914377,18.569847 73.914396,18.56996 73.914344,18.570117 73.914388,18.570361 73.914405,18.570334 73.914365,18.570094 73.914411,18.569966 73.91437,18.5697 73.915366,18.569579 73.915389,18.569787 73.915415,18.570016 73.915457,18.570301 73.9155,18.570626 73.91552,18.570631 73.915491,18.570382 73.915481,18.5703 73.915442,18.570006 73.915384,18.569577 73.915739,18.56953 73.915764,18.56971 73.915886,18.570583 73.915888,18.570597 73.915956,18.571135 73.915982,18.571133 73.915906,18.570578 73.915775,18.569636 73.915752,18.569514 73.915301,18.56957 73.9151,18.569595 73.914615,18.569653 73.914364,18.569681 73.914279,18.569285</coordinates>
+      </LineString>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#lineStyle</styleUrl>
+      <LineString>
+        <coordinates>73.912492,18.574771</coordinates>
+      </LineString>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 1</name>
+      <description>Route Start</description>
+      <Point>
+        <coordinates>73.914081,18.567986</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 2</name>
+      <description></description>
+      <Point>
+        <coordinates>73.914153,18.568501</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 3</name>
+      <description></description>
+      <Point>
+        <coordinates>73.914216,18.568949</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 4</name>
+      <description>Section 1 Start</description>
+      <Point>
+        <coordinates>73.913886,18.568993</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 5</name>
+      <description></description>
+      <Point>
+        <coordinates>73.913429,18.569055</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 6</name>
+      <description></description>
+      <Point>
+        <coordinates>73.912635,18.569146</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 7</name>
+      <description>Section 1 End</description>
+      <Point>
+        <coordinates>73.912254,18.569186</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 8</name>
+      <description></description>
+      <Point>
+        <coordinates>73.911898,18.56926</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 9</name>
+      <description></description>
+      <Point>
+        <coordinates>73.911432,18.569429</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 10</name>
+      <description></description>
+      <Point>
+        <coordinates>73.911121,18.569477</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 11</name>
+      <description></description>
+      <Point>
+        <coordinates>73.911121,18.569497</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 12</name>
+      <description></description>
+      <Point>
+        <coordinates>73.911433,18.569461</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 13</name>
+      <description></description>
+      <Point>
+        <coordinates>73.911925,18.569284</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 14</name>
+      <description></description>
+      <Point>
+        <coordinates>73.912635,18.569158</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 15</name>
+      <description></description>
+      <Point>
+        <coordinates>73.913422,18.569079</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 16</name>
+      <description></description>
+      <Point>
+        <coordinates>73.913789,18.569036</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 17</name>
+      <description></description>
+      <Point>
+        <coordinates>73.914218,18.568972</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 18</name>
+      <description></description>
+      <Point>
+        <coordinates>73.914348,18.569685</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 19</name>
+      <description>Section 2 Start</description>
+      <Point>
+        <coordinates>73.913992,18.569746</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 20</name>
+      <description>Section 2 End</description>
+      <Point>
+        <coordinates>73.913602,18.569819</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 21</name>
+      <description></description>
+      <Point>
+        <coordinates>73.913367,18.569851</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 22</name>
+      <description></description>
+      <Point>
+        <coordinates>73.913376,18.569868</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 23</name>
+      <description></description>
+      <Point>
+        <coordinates>73.913713,18.569818</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 24</name>
+      <description></description>
+      <Point>
+        <coordinates>73.914081,18.569749</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 25</name>
+      <description></description>
+      <Point>
+        <coordinates>73.914353,18.569703</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 26</name>
+      <description>Section 3 Start</description>
+      <Point>
+        <coordinates>73.914377,18.569847</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 27</name>
+      <description></description>
+      <Point>
+        <coordinates>73.914396,18.56996</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 28</name>
+      <description></description>
+      <Point>
+        <coordinates>73.914344,18.570117</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 29</name>
+      <description></description>
+      <Point>
+        <coordinates>73.914388,18.570361</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 30</name>
+      <description>Section 3 End</description>
+      <Point>
+        <coordinates>73.914405,18.570334</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 31</name>
+      <description></description>
+      <Point>
+        <coordinates>73.914365,18.570094</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 32</name>
+      <description></description>
+      <Point>
+        <coordinates>73.914411,18.569966</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 33</name>
+      <description></description>
+      <Point>
+        <coordinates>73.91437,18.5697</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 34</name>
+      <description></description>
+      <Point>
+        <coordinates>73.915366,18.569579</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 35</name>
+      <description>Section 4 Start</description>
+      <Point>
+        <coordinates>73.915389,18.569787</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 36</name>
+      <description></description>
+      <Point>
+        <coordinates>73.915415,18.570016</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 37</name>
+      <description></description>
+      <Point>
+        <coordinates>73.915457,18.570301</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 38</name>
+      <description></description>
+      <Point>
+        <coordinates>73.9155,18.570626</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 39</name>
+      <description></description>
+      <Point>
+        <coordinates>73.91552,18.570631</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 40</name>
+      <description>Section 4 End</description>
+      <Point>
+        <coordinates>73.915491,18.570382</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 41</name>
+      <description></description>
+      <Point>
+        <coordinates>73.915481,18.5703</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 42</name>
+      <description></description>
+      <Point>
+        <coordinates>73.915442,18.570006</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 43</name>
+      <description></description>
+      <Point>
+        <coordinates>73.915384,18.569577</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 44</name>
+      <description></description>
+      <Point>
+        <coordinates>73.915739,18.56953</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 45</name>
+      <description>Section 5 Start</description>
+      <Point>
+        <coordinates>73.915764,18.56971</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 46</name>
+      <description>Section 5 End</description>
+      <Point>
+        <coordinates>73.915886,18.570583</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 47</name>
+      <description></description>
+      <Point>
+        <coordinates>73.915888,18.570597</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 48</name>
+      <description></description>
+      <Point>
+        <coordinates>73.915956,18.571135</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 49</name>
+      <description></description>
+      <Point>
+        <coordinates>73.915982,18.571133</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 50</name>
+      <description></description>
+      <Point>
+        <coordinates>73.915906,18.570578</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 51</name>
+      <description></description>
+      <Point>
+        <coordinates>73.915775,18.569636</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 52</name>
+      <description></description>
+      <Point>
+        <coordinates>73.915752,18.569514</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 53</name>
+      <description></description>
+      <Point>
+        <coordinates>73.915301,18.56957</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 54</name>
+      <description></description>
+      <Point>
+        <coordinates>73.9151,18.569595</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 55</name>
+      <description></description>
+      <Point>
+        <coordinates>73.914615,18.569653</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 56</name>
+      <description></description>
+      <Point>
+        <coordinates>73.914364,18.569681</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 57</name>
+      <description>Route End</description>
+      <Point>
+        <coordinates>73.914279,18.569285</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <styleUrl>#pointStyle</styleUrl>
+      <name>Point 58</name>
+      <description>Unloading Point</description>
+      <Point>
+        <coordinates>73.912492,18.574771</coordinates>
+      </Point>
+    </Placemark>
+  </Document>
+</kml>
