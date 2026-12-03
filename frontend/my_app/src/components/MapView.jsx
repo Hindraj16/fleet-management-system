@@ -231,7 +231,7 @@ export default function MapView({
   markers = [],
   activePoint = null,
   highlightedIndex = null,
-  height = "500px",
+  height = "700px",
   zoom = 15,
   minZoom = 3,
   maxZoom = 19,
@@ -239,6 +239,7 @@ export default function MapView({
   autoFitBounds = true,
   onPointDrag = null,
   onMapClick = null,
+  onSelectPoint = null,
   editable = false,
   customIcon = null,
   maxJumpMeters = 300,
@@ -324,8 +325,7 @@ export default function MapView({
       const prev = validPoints[i - 1];
       const curr = validPoints[i];
 
-      const dist = getDistanceMeters(prev[0], prev[1], curr[0], curr[1]);
-
+      const dist = getDistanceMeters(prev[0], prev[1], curr[0], curr[1]); 
       if (dist > maxJumpMeters) {
         if (currentSegment.length > 1) {
           splitSegments.push(currentSegment);
@@ -426,6 +426,9 @@ export default function MapView({
         maxZoom={maxZoom}
         className="h-full w-full"
         scrollWheelZoom={true}
+        style={
+          {width: "100%",height: height || "100%",}
+        }
       >
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/">OpenStreetMap</a>'
@@ -509,7 +512,12 @@ export default function MapView({
                 draggable={true}
                 icon={isNew ? createGreenDotIcon() : createRedDotIcon(isSelected)}
                 eventHandlers={{
-                  click: (e) => L.DomEvent.stopPropagation(e),
+                  click: (e) => {
+                    L.DomEvent.stopPropagation(e);
+                    if (onSelectPoint) {
+                      onSelectPoint(idx);
+                    }
+                  },
                   mousedown: (e) => L.DomEvent.stopPropagation(e),
                   dragstart: (e) => {
                     L.DomEvent.stopPropagation(e);
