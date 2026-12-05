@@ -20,6 +20,7 @@ class GPSLocation(models.Model):
     longitude = models.DecimalField(max_digits=9, decimal_places=6)
     gps_timestamp = models.DateTimeField()
     speed = models.FloatField(default=0.0) # km/h
+    accuracy = models.FloatField(null=True, blank=True)
 
     class Meta: 
         ordering = ['-gps_timestamp']
@@ -28,6 +29,27 @@ class GPSLocation(models.Model):
     def __str__(self):
         return f"{self.vehicle} - {self.gps_timestamp}"
 
+class MobileGPSLocation(models.Model):
+    device_id = models.CharField(max_length=100, db_index=True)
+    person_name = models.CharField(max_length=150, blank=True, null=True)
+    mobile_number = models.CharField(max_length=20, blank=True, null=True)
+
+    latitude = models.DecimalField(max_digits=9, decimal_places=6)
+    longitude = models.DecimalField(max_digits=9, decimal_places=6)
+
+    speed = models.FloatField(default=0)
+    accuracy = models.FloatField(null=True, blank=True)
+
+    gps_timestamp = models.DateTimeField(db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-gps_timestamp"]
+
+    def __str__(self):
+        return f"{self.device_id} - {self.gps_timestamp}"
+    
+    
 class RouteHistory(models.Model):
     route_name = models.CharField(max_length=255)
     file_name = models.CharField(max_length=255, blank=True, null=True)

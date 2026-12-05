@@ -1,12 +1,15 @@
 from rest_framework import viewsets, filters, status
 from rest_framework.decorators import action, api_view
 from rest_framework.response import Response
-from django.utils.dateparse import parse_datetime
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.views import APIView
+from django.utils.dateparse import parse_datetime   
 import xml.etree.ElementTree as ET
-from django.db.models import Q
+from django.utils import timezone
+from django.db.models import Q, OuterRef, Subquery
 import json
-from .models import Vehicle, GPSLocation, Route, RouteHistory 
-from .serializers import VehicleSerializer, GPSLocationSerializer, RouteSerializer, RouteHistorySerializer
+from .models import Vehicle, GPSLocation, Route, RouteHistory, MobileGPSLocation
+from .serializers import VehicleSerializer, GPSLocationSerializer, RouteSerializer, RouteHistorySerializer, MobileGPSLocationSerializer
 
 
 class VehicleViewSet(viewsets.ModelViewSet):
@@ -449,3 +452,129 @@ class AssignedRouteViewSet(viewsets.ModelViewSet):
             return Response([], status=status.HTTP_200_OK)
         serializer = self.get_serializer(assignments, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK) 
+    
+class MobileGPSAPIView(APIView):
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def post(self, request):
+        try:
+            vehicle_id = request.data.get("vehicle_id")
+
+            latitude = float(request.data.get("latitude"))
+            longitude = float(request.data.get("longitude"))
+
+            speed = float(request.data.get("speed") or 0)
+            accuracy = request.data.get("accuracy")
+
+            accuracy = (
+                float(accuracy) if accuracy is not None else None
+            )
+
+            gps_time = parse_datetime(
+                request.data.get("gps_timestamp", "")
+            )
+
+            if not (-90 <= latitude <= 90):
+                raise ValueError("Invalid latitude")
+
+            if not (-180 <= longitude <= 180):
+                raise ValueError("Invalid longitude")
+
+            if speed < 0 or (accuracy is not None and accuracy < 0):
+                raise ValueError("Invalid GPS measurements")
+
+            if gps_time is None:
+                raise ValueError("Invalid GPS timestamp")
+
+            if timezone.is_naive(gps_time):
+                gps_time = timezone.make_aware(gps_time)
+
+            vehicle = Vehicle.objects.get(id=vehicle_id)
+
+            location = GPSLocation.objects.create(
+                vehicle=vehicle,
+                latitude=latitude,
+                longitude=longitude,
+                speed=speed,
+                accuracy=accuracy,
+                gps_timestamp=gps_time
+            )
+
+            return Response({
+                "message": "GPS location saved successfully",
+                "vehicle_id": vehicle.id,
+                "latitude": str(location.latitude),
+                "longitude": str(location.longitude),
+                "speed": location.speed,
+                "accuracy": location.accuracy,
+                "gps_timestamp": location.gps_timestamp
+            }, status=status.HTTP_201_CREATED)
+
+        except Vehicle.DoesNotExist:
+            return Response(
+                {"error": "Vehicle not found"},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        except (ValueError, TypeError):
+            return Response(
+                {"error": "Invalid GPS data"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+class LatestMobileGPSAPIView(APIView):
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+
+        try:
+            # Get the latest GPS record for each device
+            latest_record = (
+                MobileGPSLocation.objects
+                .filter(device_id=OuterRef("device_id"))
+                .order_by("-gps_timestamp", "-id")
+                .values("id")[:1]
+            )
+
+            # Get one latest record per device
+            latest_locations = (
+                MobileGPSLocation.objects
+                .order_by()
+                .values("device_id")
+                .distinct()
+                .annotate(
+                    latest_id=Subquery(latest_record)
+                )
+                .values_list("latest_id", flat=True)
+            )
+
+            queryset = (
+                MobileGPSLocation.objects
+                .filter(id__in=latest_locations)
+                .order_by("-gps_timestamp")
+            )
+
+            serializer = MobileGPSLocationSerializer(
+                queryset,
+                many=True
+            )
+
+            return Response(
+                {
+                    "success": True,
+                    "count": len(serializer.data),
+                    "devices": serializer.data
+                }
+            )
+
+        except Exception as e:
+            return Response(
+                {
+                    "success": False,
+                    "error": str(e)
+                },
+                status=500
+            )

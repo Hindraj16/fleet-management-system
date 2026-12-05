@@ -1,14 +1,28 @@
   import axios from "axios";
-
+  
   // Base API Endpoint configured to point to Django REST Framework backend
-  // const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://192.168.17.1:8000/api";
-  const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000/api";
+  const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "/api";
+  // const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000/api";
+
+  // const apiClient = axios.create({
+  //   baseURL: API_BASE_URL,
+  //   headers: {
+  //     "Content-Type": "application/json",
+  //   },
+  // });
+  
+  const headers = {
+    "Content-Type": "application/json",
+  };
+
+  // Include ngrok bypass header when pointing to an ngrok tunnel
+  if (API_BASE_URL.includes("ngrok")) {
+    headers["ngrok-skip-browser-warning"] = "true";
+  }
 
   const apiClient = axios.create({
     baseURL: API_BASE_URL,
-    headers: {
-      "Content-Type": "application/json",
-    },
+    headers,
   });
 
   export const getVehicles = async () => {

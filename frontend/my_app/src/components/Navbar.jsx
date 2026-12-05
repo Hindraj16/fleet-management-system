@@ -27,7 +27,7 @@ export default function Navbar() {
             onClick={closeMenu}
             className="bg-blue-600 px-3 py-2 rounded-md font-bold text-sm hover:bg-blue-700 transition whitespace-nowrap"
           >
-            My Fleet App
+            Fleet App
           </NavLink>
 
           {/* MOBILE MENU BUTTON */}
@@ -64,6 +64,22 @@ export default function Navbar() {
               onClick={closeMenu}
             >
               Live Tracking
+            </NavLink>
+
+            <NavLink
+              to="/mobile-gps"
+              className={linkClasses}
+              onClick={closeMenu}
+            >
+              Mobile GPS
+            </NavLink>    
+
+            <NavLink
+              to="/mobile-gps-map"
+              className={linkClasses}
+              onClick={closeMenu}
+            >
+              Mobile GPS Map
             </NavLink>
 
             <NavLink

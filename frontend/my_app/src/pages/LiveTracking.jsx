@@ -16,6 +16,8 @@ export default function LiveTracking() {
   const [liveMarkerPosition, setLiveMarkerPosition] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [filterOpen, setFilterOpen] = useState(true);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [useDateFilter, setUseDateFilter] = useState(true);
   const [startDate, setStartDate] = useState("2026-10-12T00:00");
   const [endDate, setEndDate] = useState("2026-10-12T23:59");
@@ -252,184 +254,247 @@ export default function LiveTracking() {
 
         {/* FLOATING CONTROLS OVERLAY */}
         <main className="lt-overlay">
-          {/* PAGE HEADING */}
-          <h1 className="lt-title">Live Vehicle Tracking</h1>
-
+         
           {/* TRACKING FILTER CARD */}
-          <div className="lt-card">
-            <div className="lt-filter-grid">
-              {/* SEARCH VEHICLE */}
-              <div className="lt-form-group lt-form-group-search" ref={dropdownRef}>
-                <label className="lt-label">Search Vehicle</label>
-                <input
-                  type="text"
-                  placeholder="--- search vehicle ---"
-                  value={searchTerm}
-                  onChange={(e) => {
-                    setSearchTerm(e.target.value);
-                    setIsDropdownOpen(true);
-                    if (!e.target.value.trim()) {
-                      setSelectedVehicleId("");
-                      setSelectedVehicleNumber("");
-                    }
-                  }}
-                  onFocus={() => setIsDropdownOpen(true)}
-                  className="lt-input"
-                />
+          <div className="lt-card relative">
 
-                {isDropdownOpen && (
-                  <ul className="lt-dropdown">
-                    {filteredVehicles.length > 0 ? (
-                      filteredVehicles.map((v) => (
-                        <li
-                          key={v.id}
-                          onClick={() => handleSelectVehicle(v)}
-                          className="lt-dropdown-item"
-                        >
-                          <span>
-                            <strong>{v.vehicle_number}</strong>
-                            <span style={{ fontSize: "0.75rem", color: "#64748b", marginLeft: "4px" }}>
-                              (ID: {v.id})
-                            </span>
-                          </span>
-                        </li>
-                      ))
-                    ) : (
-                      <li className="lt-dropdown-item" style={{ color: "#94a3b8", cursor: "default" }}>
-                        No vehicle found
-                      </li>
-                    )}
-                  </ul>
-                )}
-              </div>
+            {/* HEADER WITH OPEN / CLOSE BUTTON */}
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <h3 className="text-sm font-semibold text-slate-800">
+                Live vehicle
+              </h3>
 
-              {/* FILTER RANGE CHECKBOX */}
-              <div className="lt-form-group" style={{ width: "auto" }}>
-                <label className="lt-checkbox-container">
-                  <input
-                    type="checkbox"
-                    id="enableDates"
-                    checked={useDateFilter}
-                    onChange={(e) => setUseDateFilter(e.target.checked)}
-                    className="lt-checkbox"
-                  />
-                  <span className="lt-label" style={{ margin: 0 }}>Filter Range</span>
-                </label>
-              </div>
+              <button
+                type="button"
+                onClick={() => setFilterOpen((prev) => !prev)}
+                aria-expanded={filterOpen}
+                className="flex items-center gap-2 px-4 py-2 rounded-lg
+                          bg-slate-900 text-white text-sm font-medium
+                          hover:bg-slate-700 transition-all"
+              >
+                {/* <span>{filterOpen ? "Close" : "Open"}</span> */}
+                <span>{filterOpen ? "▲" : "▼"}</span>
+              </button>
+            </div>
 
-              {/* DATE FILTERS */}
-              {useDateFilter && (
-                <>
-                  <div className="lt-form-group lt-form-group-date">
-                    <label className="lt-label">Start Time</label>
-                    <input
-                      type="datetime-local"
-                      value={startDate}
-                      onChange={(e) => setStartDate(e.target.value)}
-                      className="lt-input"
-                    />
-                  </div>
-
-                  <div className="lt-form-group lt-form-group-date">
-                    <label className="lt-label">End Time</label>
-                    <input
-                      type="datetime-local"
-                      value={endDate}
-                      onChange={(e) => setEndDate(e.target.value)}
-                      className="lt-input"
-                    />
-                  </div>
-                </>
-              )}
-
-              {/* SPEED */}
-              <div className="lt-form-group lt-form-group-speed">
-                <label className="lt-label">Speed</label>
-                <select
-                  value={playbackSpeed}
-                  onChange={(e) => setPlaybackSpeed(Number(e.target.value))}
-                  className="lt-select"
-                >
-                  <option value={2000}>0.5x</option>
-                  <option value={1000}>1.0x</option>
-                  <option value={500}>2.0x</option>
-                  <option value={200}>5.0x</option>
-                </select>
-              </div>
-
-              {/* ACTION BUTTONS */}
-              <div className="lt-button-group">
-                {/* SHOW */}
+            {/* COLLAPSIBLE FILTER CONTENT */}
+            {filterOpen && (
+              <>
+                {/* MOBILE MENU BUTTON */}
                 <button
-                  onClick={() => {
-                    if (!selectedVehicleId && !selectedVehicleNumber) {
-                      setError("Please first select a vehicle from 'Search Vehicle'");
-                      return;
-                    }
-                    setIsTracking(false);
-                    setPlaybackState("STOPPED");
-                    setPlaybackIndex(0);
-                    setGpsPoints([]);
-                    setLiveMarkerPosition(null);
-                    fetchVehicleRouteAndLocations(selectedVehicleId, selectedVehicleNumber);
-                  }}
-                  disabled={loading}
-                  className="lt-btn lt-btn-show"
+                  type="button"
+                  onClick={() => setMenuOpen(!menuOpen)}
+                  className="lg:hidden flex items-center justify-center w-4 h-4
+                            rounded-md text-white text-xl hover:bg-slate-700"
+                  aria-label={menuOpen ? "Close menu" : "Open menu"}
+                  aria-expanded={menuOpen}
                 >
-                  <svg className="lt-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                  </svg>
-                  <span>{loading ? "Loading..." : "Show"}</span>
+                  {menuOpen ? "✕" : "☰"}
                 </button>
 
-                {/* PLAY / PAUSE / RESUME */}
-                <button
-                  onClick={handlePlayPauseResumeClick}
-                  disabled={loading}
-                  className={`lt-btn ${playbackState === "PLAYING" ? "lt-btn-pause" : "lt-btn-play"}`}
+                {/* NAVIGATION LINKS */}
+                <div
+                  className={`${
+                    menuOpen ? "flex" : "hidden"
+                  } absolute top-full left-0 w-full bg-slate-900
+                  border-t border-slate-700 flex-col gap-2 p-3
+                  lg:static lg:flex lg:flex-row lg:items-center
+                  lg:justify-end lg:w-auto lg:border-0 lg:p-0 lg:gap-1`}
                 >
-                  {playbackState === "PLAYING" ? (
+                </div>
+
+                <div className="lt-filter-grid">
+
+                  {/* SEARCH VEHICLE */}
+                  <div
+                    className="lt-form-group lt-form-group-search"
+                    ref={dropdownRef}
+                  >
+                    <label className="lt-label">Search Vehicle</label>
+
+                    <input
+                      type="text"
+                      placeholder="--- search vehicle ---"
+                      value={searchTerm}
+                      onChange={(e) => {
+                        setSearchTerm(e.target.value);
+                        setIsDropdownOpen(true);
+
+                        if (!e.target.value.trim()) {
+                          setSelectedVehicleId("");
+                          setSelectedVehicleNumber("");
+                        }
+                      }}
+                      onFocus={() => setIsDropdownOpen(true)}
+                      className="lt-input"
+                    />
+
+                    {isDropdownOpen && (
+                      <ul className="lt-dropdown">
+                        {filteredVehicles.length > 0 ? (
+                          filteredVehicles.map((v) => (
+                            <li
+                              key={v.id}
+                              onClick={() => handleSelectVehicle(v)}
+                              className="lt-dropdown-item"
+                            >
+                              <span>
+                                <strong>{v.vehicle_number}</strong>
+                                <span
+                                  style={{
+                                    fontSize: "0.75rem",
+                                    color: "#64748b",
+                                    marginLeft: "4px",
+                                  }}
+                                >
+                                  (ID: {v.id})
+                                </span>
+                              </span>
+                            </li>
+                          ))
+                        ) : (
+                          <li
+                            className="lt-dropdown-item"
+                            style={{
+                              color: "#94a3b8",
+                              cursor: "default",
+                            }}
+                          >
+                            No vehicle found
+                          </li>
+                        )}
+                      </ul>
+                    )}
+                  </div>
+
+                  {/* FILTER RANGE */}
+                  <div className="lt-form-group" style={{ width: "auto" }}>
+                    <label className="lt-checkbox-container">
+                      <input
+                        type="checkbox"
+                        id="enableDates"
+                        checked={useDateFilter}
+                        onChange={(e) => setUseDateFilter(e.target.checked)}
+                        className="lt-checkbox"
+                      />
+                      <span className="lt-label" style={{ margin: 0 }}>
+                        Filter Range
+                      </span>
+                    </label>
+                  </div>
+
+                  {/* DATE FILTERS */}
+                  {useDateFilter && (
                     <>
-                      <svg className="lt-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                      </svg>
-                      <span>Pause</span>
-                    </>
-                  ) : (
-                    <>
-                      <svg className="lt-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                      </svg>
-                      <span>{playbackState === "PAUSED" ? "Resume" : "Play"}</span>
+                      <div className="lt-form-group lt-form-group-date">
+                        <label className="lt-label">Start Time</label>
+                        <input
+                          type="datetime-local"
+                          value={startDate}
+                          onChange={(e) => setStartDate(e.target.value)}
+                          className="lt-input"
+                        />
+                      </div>
+
+                      <div className="lt-form-group lt-form-group-date">
+                        <label className="lt-label">End Time</label>
+                        <input
+                          type="datetime-local"
+                          value={endDate}
+                          onChange={(e) => setEndDate(e.target.value)}
+                          className="lt-input"
+                        />
+                      </div>
                     </>
                   )}
-                </button>
 
-                {/* STOP */}
-                <button
-                  onClick={() => {
-                    setIsTracking(false);
-                    setPlaybackState("STOPPED");
-                    setPlaybackIndex(0);
-                    setRouteCoordinates([]);
-                    setGpsPoints([]);
-                    setLiveMarkerPosition(null);
-                    setError("");
-                  }}
-                  disabled={loading}
-                  className="lt-btn lt-btn-stop"
-                >
-                  <svg className="lt-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 10a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1v-4z" />
-                  </svg>
-                  <span>Stop</span>
-                </button>
-              </div>
-            </div>
+                  {/* SPEED */}
+                  <div className="lt-form-group lt-form-group-speed">
+                    <label className="lt-label">Speed</label>
+                    <select
+                      value={playbackSpeed}
+                      onChange={(e) => setPlaybackSpeed(Number(e.target.value))}
+                      className="lt-select"
+                    >
+                      <option value={2000}>0.5x</option>
+                      <option value={1000}>1.0x</option>
+                      <option value={500}>2.0x</option>
+                      <option value={200}>5.0x</option>
+                    </select>
+                  </div>
+
+                  {/* ACTION BUTTONS */}
+                  <div className="lt-button-group">
+
+                    {/* SHOW */}
+                    <button
+                      onClick={() => {
+                        if (!selectedVehicleId && !selectedVehicleNumber) {
+                          setError(
+                            "Please first select a vehicle from 'Search Vehicle'"
+                          );
+                          return;
+                        }
+
+                        setIsTracking(false);
+                        setPlaybackState("STOPPED");
+                        setPlaybackIndex(0);
+                        setGpsPoints([]);
+                        setLiveMarkerPosition(null);
+
+                        fetchVehicleRouteAndLocations(
+                          selectedVehicleId,
+                          selectedVehicleNumber
+                        );
+                      }}
+                      disabled={loading}
+                      className="lt-btn lt-btn-show"
+                    >
+                      <span>{loading ? "Loading..." : "Show"}</span>
+                    </button>
+
+                    {/* PLAY / PAUSE / RESUME */}
+                    <button
+                      onClick={handlePlayPauseResumeClick}
+                      disabled={loading}
+                      className={`lt-btn ${
+                        playbackState === "PLAYING"
+                          ? "lt-btn-pause"
+                          : "lt-btn-play"
+                      }`}
+                    >
+                      <span>
+                        {playbackState === "PLAYING"
+                          ? "Pause"
+                          : playbackState === "PAUSED"
+                          ? "Resume"
+                          : "Play"}
+                      </span>
+                    </button>
+
+                    {/* STOP */}
+                    <button
+                      onClick={() => {
+                        setIsTracking(false);
+                        setPlaybackState("STOPPED");
+                        setPlaybackIndex(0);
+                        setRouteCoordinates([]);
+                        setGpsPoints([]);
+                        setLiveMarkerPosition(null);
+                        setError("");
+                      }}
+                      disabled={loading}
+                      className="lt-btn lt-btn-stop"
+                    >
+                      <span>Stop</span>
+                    </button>
+
+                  </div>
+                </div>
+              </>
+            )}
           </div>
+
 
           {/* ERROR MESSAGE */}
           {error && (

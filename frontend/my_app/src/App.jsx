@@ -5,6 +5,8 @@ import LiveTracking from "./pages/LiveTracking";
 import HistoryPlayback from "./pages/HistoryPlayback";
 import VehicleDetails from "./pages/VehicleDetails";
 import MainPage from "./RouteManagement/MainPage";
+import MobileGPSTracker from "./components/MobileGPSTracker";
+import MobileGPSMap from "./pages/MobileGPSMap";
 
 function App() {
   return (
@@ -21,6 +23,8 @@ function App() {
           <Route path="/vehiclehistorymap/:id" element={<HistoryPlayback />}/>
           <Route path="/vehicledetails" element={<VehicleDetails />} />
           <Route path="/vehicle/:id" element={<VehicleDetails />} />
+          <Route path="/mobile-gps" element={<MobileGPSTracker />} />
+          <Route path="/mobile-gps-map" element={<MobileGPSMap />} />
           <Route path="*" element={<Navigate to="/dashboard" replace />}/>
         </Routes>
       </main>
