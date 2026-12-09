@@ -5,7 +5,7 @@ from django.contrib import admin
 from import_export import resources
 from import_export.fields import Field
 from import_export.widgets import ForeignKeyWidget, DateTimeWidget
-from .models import Vehicle, GPSLocation, RouteHistory, Route
+from .models import Vehicle, GPSLocation, MobileGPSLocation, RouteHistory, Route
 
 @admin.register(Vehicle)
 class VehicleAdmin(ImportExportModelAdmin):
@@ -42,6 +42,12 @@ class GpsLocationAdmin(ImportExportModelAdmin):
     list_display = ('id', 'vehicle', 'latitude', 'longitude', 'speed', 'gps_timestamp')
     list_filter = ('vehicle',)
     search_fields = ('vehicle__vehicle_number', 'latitude', 'longitude')
+
+@admin.register(MobileGPSLocation)
+class MobileGPSLocationAdmin(ImportExportModelAdmin):
+    list_display = ('device_id', 'person_name', 'mobile_number', 'latitude', 'longitude', 'speed', 'accuracy', 'gps_timestamp', 'created_at')
+    list_filter = ('device_id',)
+    search_fields = ('device_id', 'person_name', 'mobile_number')
 
 @admin.register(RouteHistory)
 class RouteHistoryAdmin(ImportExportModelAdmin):

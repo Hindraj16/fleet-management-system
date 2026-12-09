@@ -27,7 +27,7 @@ export default function Navbar() {
             onClick={closeMenu}
             className="bg-blue-600 px-3 py-2 rounded-md font-bold text-sm hover:bg-blue-700 transition whitespace-nowrap"
           >
-            Fleet App
+            Fleet
           </NavLink>
 
           {/* MOBILE MENU BUTTON */}

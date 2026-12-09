@@ -183,13 +183,13 @@ export default function MobileGPSMap() {
       </div>
 
       {/* LIVE MAP */}
-      <div className="min-h-[500px] flex-1 overflow-hidden rounded-xl border bg-white shadow-sm">
+      <div className="min-h-[700px] flex-1 overflow-hidden rounded-xl border bg-white shadow-sm">
 
         <MapContainer
           center={mapCenter}
           zoom={12}
           scrollWheelZoom
-          className="h-full min-h-[500px] w-full"
+          className="h-full min-h-[700px] w-full"
         >
           <TileLayer
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
