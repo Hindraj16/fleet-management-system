@@ -1,0 +1,40 @@
+services:
+
+  # Django Backend
+  backend:
+    image: hindrajkoli/fleet-backend:v3
+    container_name: fleet-backend
+    restart: always
+
+    env_file:
+      - .env
+
+    environment:
+      DJANGO_WSGI_MODULE: config
+
+    expose:
+      - "8000"
+
+    volumes:
+      - static_volume:/app/staticfiles
+      - media_volume:/app/media
+
+  # React Frontend + Nginx
+  frontend:
+    image: hindrajkoli/fleet-frontend:v3
+    container_name: fleet-frontend
+    restart: always
+
+    ports:
+      - "80:80"
+
+    depends_on:
+      - backend
+
+    volumes:
+      - static_volume:/usr/share/nginx/staticfiles:ro
+      - media_volume:/usr/share/nginx/media:ro
+
+volumes:
+  static_volume:
+  media_volume:
