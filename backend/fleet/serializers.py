@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import Vehicle, GPSLocation, Route, RouteHistory
+from .models import Vehicle, GPSLocation, Route, RouteHistory, MobileGPSLocation
 
 
 class VehicleSerializer(serializers.ModelSerializer):
@@ -56,6 +56,13 @@ class GPSLocationSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("Longitude must be between -180 and 180.")
         return value
 
+
+class MobileGPSLocationSerializer(serializers.ModelSerializer):
+
+    class Meta:
+        model = MobileGPSLocation
+        fields = "__all__"
+        read_only_fields = ["id", "created_at"]
 
 class GPSLocationDetailSerializer(GPSLocationSerializer):
     vehicle = VehicleSerializer(read_only=True)

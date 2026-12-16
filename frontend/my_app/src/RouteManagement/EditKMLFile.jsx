@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import MapView from "../components/MapView"; 
+import { Plus, ArrowUp, ArrowDown } from "lucide-react";  
 import { getVehicles, getRouteHistory, getAssignedRouteByVehicle, uploadKmlFile, saveRouteDetails} from "../api/fleetApi";
 
 export default function EditKMLFile() {
@@ -8,7 +9,7 @@ export default function EditKMLFile() {
   const [selectedVehicle, setSelectedVehicle] = useState(null);
   const [isVehicleDropdownOpen, setIsVehicleDropdownOpen] = useState(false);
   const vehicleDropdownRef = useRef(null);
-  const [routeNameInput, setRouteNameInput] = useState("");
+  const [routeNameInput, setRouteNameInput] = useState(""); 
   const [defaultRoute, setDefaultRoute] = useState("");
   const [routeOptions, setRouteOptions] = useState(""); 
   const [selectedRouteId, setSelectedRouteId] = useState(null);
@@ -16,7 +17,7 @@ export default function EditKMLFile() {
   const [mapLocations, setMapLocations] = useState([]);
   const [activePointIndex, setActivePointIndex] = useState(null);
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 25;
+  const itemsPerPage = 30;
   const [assignedRoute, setAssignedRoute] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [statusMessage, setStatusMessage] = useState({ type: "", text: "" });
@@ -81,7 +82,6 @@ export default function EditKMLFile() {
       } catch (err) {
         console.warn("Could not fetch vehicles list:", err);
       }
-
       try {
         const response = await getRouteHistory();
         if (response .ok) {
@@ -189,12 +189,10 @@ export default function EditKMLFile() {
 
     setIsLoading(true);
     setStatusMessage({ type: "", text: "" }); 
-
     try {
       // 1. Specific vehicle sathi assigned route fetch kara
       const assignData = await getAssignedRouteByVehicle(vehicleNumber);
       const routesArray = Array.isArray(assignData) ? assignData : assignData ? [assignData] : [];
-      
       if (routesArray.length === 0) {
         setRoutePoints([]);
         setRouteNameInput("");
@@ -230,12 +228,10 @@ export default function EditKMLFile() {
           : historyData?.results || historyData?.data || [];
         
         const matchedRoute = parsedHistory.find((r) => extractRouteName(r).trim().toLowerCase() === assignedRouteName.trim().toLowerCase());
-        
         if (matchedRoute) {
           const dataToNormalize = matchedRoute.detailed_points && matchedRoute.detailed_points.length > 0
             ? matchedRoute.detailed_points
             : matchedRoute.coordinates;
-
           if (dataToNormalize) {
             const structuredPts = normalizeCoordinates(dataToNormalize);
             if (structuredPts.length > 0) {
@@ -262,7 +258,6 @@ export default function EditKMLFile() {
       const activeDataToNormalize = activeRouteObj.detailed_points && activeRouteObj.detailed_points.length > 0
         ? activeRouteObj.detailed_points
         : activeRouteObj.coordinates;
-
       if (activeDataToNormalize) {
         const structuredPts = normalizeCoordinates(activeDataToNormalize);
         if (structuredPts.length > 0) {
@@ -281,10 +276,7 @@ export default function EditKMLFile() {
           return;
         }
       }
-
-      throw new Error(
-        `Active Default Route "${assignedRouteName}" assigned to ${vehicleNumber}, but no coordinates found in route history.`
-      );
+      throw new Error(`Active Default Route "${assignedRouteName}" assigned to ${vehicleNumber}, but no coordinates found in route history.`);
     } catch (error) {
       console.warn("Fetch vehicle route notice:", error.message);
       setStatusMessage({
@@ -358,8 +350,34 @@ export default function EditKMLFile() {
     setActivePointIndex(null);
   };
 
+  // Map click (lat, lng) chya saglyat javalcha point index shodhnare helper
+  const findNearestPointIndex = (points, lat, lng) => {
+    if (!points || points.length === 0) return -1;
+
+    let nearestIdx = -1;
+    let minDistSq = Infinity;
+
+    points.forEach((pt, idx) => {
+      const ptLat = Number(pt.lat);
+      const ptLng = Number(pt.lng);
+      if (isNaN(ptLat) || isNaN(ptLng)) return;
+
+      const dLat = ptLat - lat;
+      const dLng = ptLng - lng;
+      const distSq = dLat * dLat + dLng * dLng;
+
+      if (distSq < minDistSq) {
+        minDistSq = distSq;
+        nearestIdx = idx;
+      }
+    });
+
+    return nearestIdx;
+  };
+
   const handleMapClick = (lat, lng) => {
     if (isDraggingRef.current) return;
+
     const newPt = {
       lat: Number(lat.toFixed(6)),
       lng: Number(lng.toFixed(6)),
@@ -370,15 +388,17 @@ export default function EditKMLFile() {
 
     setRoutePoints((prev) => {
       const updated = [...prev];
-      const insertIndex =
-        activePointIndex !== null &&
-        activePointIndex >= 0 &&
-        activePointIndex < updated.length
-          ? activePointIndex + 1
-          : updated.length;
+      if (updated.length === 0) {
+        setActivePointIndex(0);
+        return [newPt];
+      }
 
-      updated.splice(insertIndex, 0, newPt);
-      setActivePointIndex(insertIndex);
+      const nearestIndex = findNearestPointIndex(updated, lat, lng);
+      const targetIndex = nearestIndex >= 0 ? nearestIndex : updated.length;
+      const safeIndex = Math.max(0, Math.min(targetIndex, updated.length));
+
+      updated.splice(safeIndex, 0, newPt);
+      setActivePointIndex(safeIndex);
       return updated;
     });
   };
@@ -422,12 +442,12 @@ export default function EditKMLFile() {
     const vehicleValue = selectedVehicle
       ? extractVehicleNumber(selectedVehicle)
       : searchTerm.trim();
-    const activeRoute = routeNameInput || defaultRoute;
+    const activeRoute = (routeNameInput || defaultRoute || "").trim();
 
-    if (!vehicleValue || !activeRoute || routePoints.length === 0) {
+    if (!activeRoute || routePoints.length === 0) {
       setStatusMessage({
         type: "error",
-        text: "Please select vehicle, route name, and load points first.",
+        text: "Please enter a route name and add/load route points first.",
       });
       return false;
     }
@@ -442,27 +462,28 @@ export default function EditKMLFile() {
     }));
 
     const payload = {
-      vehicle_number: vehicleValue,
+      vehicle_number: vehicleValue || null,
       route_name: activeRoute,
-      coordinates: detailedCoordsPayload, 
-      detailed_points: routePoints,       
+      coordinates: detailedCoordsPayload,
+      detailed_points: routePoints,
     };
 
     try {
-      await saveRouteDetails(payload); 
-      
+      await saveRouteDetails(payload);
+
       const savedPoints = routePoints.map((pt) => ({ ...pt, isNew: false }));
       setRoutePoints(savedPoints);
-
       setAssignedRoute({
-        vehicle_number: vehicleValue,
+        vehicle_number: vehicleValue || null,
         route_name: activeRoute,
         total_points: routePoints.length,
       });
 
       setStatusMessage({
         type: "success",
-        text: `Route "${activeRoute}" Successfully Saved with Detailed Points for Vehicle "${vehicleValue}"!`,
+        text: vehicleValue
+          ? `Route "${activeRoute}" Successfully Saved with Detailed Points for Vehicle "${vehicleValue}"!`
+          : `Route "${activeRoute}" Successfully Saved with Detailed Points!`,
       });
       return true;
     } catch (error) {
@@ -522,7 +543,6 @@ export default function EditKMLFile() {
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-
     setStatusMessage({
       type: "success",
       text: `KML file successfully exported and downloaded!`,
@@ -690,7 +710,7 @@ export default function EditKMLFile() {
             <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="border-b border-gray-200 text-gray-600 font-semibold bg-gray-50">
-                  <th className="p-2.5 text-center w-12">#</th>
+                  <th className="p-2.5 text-center w-12">Sr.No</th>
                   <th className="p-2.5">Latitude</th>
                   <th className="p-2.5">Longitude</th>
                   <th className="p-2.5 text-center w-16">Seg</th>
@@ -807,7 +827,7 @@ export default function EditKMLFile() {
                               className="text-gray-400 hover:text-green-600 transition"
                               title="Add Point Below"
                             >
-                              +
+                              <Plus size={18} strokeWidth={2.5} />
                             </button>
                             <button
                               type="button"
@@ -819,7 +839,7 @@ export default function EditKMLFile() {
                               className="text-gray-400 hover:text-blue-600 disabled:opacity-30 transition"
                               title="Move Up"
                             >
-                              ↑
+                              <ArrowUp size={18} strokeWidth={2.5} />
                             </button>
                             <button
                               type="button"
@@ -831,7 +851,7 @@ export default function EditKMLFile() {
                               className="text-gray-400 hover:text-blue-600 disabled:opacity-30 transition"
                               title="Move Down"
                             >
-                              ↓
+                              <ArrowDown size={18} strokeWidth={2} />
                             </button>
                             <button
                               type="button"
@@ -900,13 +920,19 @@ export default function EditKMLFile() {
             </span>
           )}
         </div>
-        <div className="h-[450px] w-full rounded-lg overflow-hidden border border-gray-300 shadow-inner">
+        <div className="h-[700px] w-full rounded-lg overflow-hidden border border-gray-100 shadow-inner">
           <MapView
             key={mapCenterKey}
             locations={mapLocations}
+            highlightedIndex={activePointIndex}
             editable={true}
+            isDraggingRef={isDraggingRef} 
             onMapClick={handleMapClick}
             onPointDrag={handlePointDrag}
+            onSelectPoint={(idx) => {
+              activePointIndexRef.current = idx;
+              setActivePointIndex(idx);
+            }}
           />
         </div>
       </div>

@@ -1,29 +1,43 @@
+
 @import "tailwindcss";
 @import "leaflet/dist/leaflet.css";
 
-/* Hide browser scrollbars globally */
+/* =====================================
+   GLOBAL RESET
+===================================== */
+
+* {
+  box-sizing: border-box;
+}
+
 html,
 body {
   margin: 0;
   padding: 0;
   width: 100%;
-  height: 100%;
+  min-height: 100%;
   overflow-x: hidden;
-  scrollbar-width: none; /* Firefox */
-  -ms-overflow-style: none; /* IE/Edge */
+
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
 
 html::-webkit-scrollbar,
 body::-webkit-scrollbar {
-  display: none; /* Chrome, Safari, Opera */
+  display: none;
 }
 
 #root {
   width: 100%;
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
 }
+
+/* =====================================
+   BODY
+===================================== */
 
 body {
   font-family:
@@ -34,26 +48,120 @@ body {
     BlinkMacSystemFont,
     "Segoe UI",
     sans-serif;
+
   background-color: #f9fafb;
+  color: #1f2937;
 }
 
-/* Leaflet map styles */
+/* =====================================
+   LEAFLET MAP
+===================================== */
+
 .leaflet-container {
-  width: 100%;
-  height: 100%;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 250px;
+
+  background-color: #e5e7eb;
+
+  font-family:
+    Inter,
+    ui-sans-serif,
+    system-ui,
+    sans-serif;
+
   z-index: 1;
 }
 
-.vehicle-marker {
+/* Map tile rendering */
+
+.leaflet-tile {
+  max-width: none !important;
+}
+
+/* =====================================
+   MAP MARKERS
+===================================== */
+
+.vehicle-marker,
+.truck-map-marker,
+.custom-end-marker,
+.custom-red-dot,
+.custom-green-dot,
+.custom-gps-dot,
+.custom-route-label-badge {
   background: transparent !important;
   border: none !important;
 }
 
+/* Truck marker */
+
+.truck-map-marker {
+  pointer-events: auto;
+}
+
+/* =====================================
+   MAP POPUPS
+===================================== */
+
 .leaflet-popup-content-wrapper {
   border-radius: 12px;
-  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+
+  box-shadow:
+    0 10px 15px -3px rgba(0, 0, 0, 0.1);
 }
 
 .leaflet-popup-content {
   margin: 12px;
+  line-height: 1.5;
+}
+
+.leaflet-popup-tip {
+  background-color: white;
+}
+
+/* =====================================
+   MAP CONTROLS
+===================================== */
+
+.leaflet-control-zoom {
+  border-radius: 6px !important;
+  overflow: hidden;
+}
+
+.leaflet-control-zoom a {
+  color: #1f2937 !important;
+}
+
+/* =====================================
+   ROUTE POINT ANIMATION
+===================================== */
+
+@keyframes pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.6);
+  }
+
+  70% {
+    box-shadow: 0 0 0 8px rgba(16, 185, 129, 0);
+  }
+
+  100% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
+  }
+}
+
+/* =====================================
+   RESPONSIVE MAP
+===================================== */
+
+@media (max-width: 640px) {
+  .leaflet-container {
+    min-height: 250px;
+  }
+
+  .leaflet-popup-content {
+    margin: 10px;
+    font-size: 12px;
+  }
 }

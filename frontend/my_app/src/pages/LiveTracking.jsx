@@ -1,11 +1,12 @@
-import { useEffect, useState, useCallback, useRef } from "react";
-import { getVehicles, getGPSLocations, getAssignedRouteByVehicle, getRoutesList, getRouteHistory } from "../api/fleetApi";
+import React, { useEffect, useState, useCallback, useRef } from "react";
+import { getVehicles, getGPSLocations, getAssignedRouteByVehicle } from "../api/fleetApi";
 import MapView from "../components/MapView";
- 
+import "./Map.css";
+
 export default function LiveTracking() {
   const [isTracking, setIsTracking] = useState(false);
   const [vehiclesList, setVehiclesList] = useState([]);
-  const [selectedVehicleId, setSelectedVehicleId] = useState(""); 
+  const [selectedVehicleId, setSelectedVehicleId] = useState("");
   const [selectedVehicleNumber, setSelectedVehicleNumber] = useState("");
   const [gpsPoints, setGpsPoints] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
@@ -15,6 +16,8 @@ export default function LiveTracking() {
   const [liveMarkerPosition, setLiveMarkerPosition] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [filterOpen, setFilterOpen] = useState(true);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [useDateFilter, setUseDateFilter] = useState(true);
   const [startDate, setStartDate] = useState("2026-10-12T00:00");
   const [endDate, setEndDate] = useState("2026-10-12T23:59");
@@ -85,9 +88,9 @@ export default function LiveTracking() {
     }
     if (Array.isArray(items[0]) && (Array.isArray(items[0][0]) || typeof items[0][0] === "object")) {
       const flat = [];
-      items.forEach(seg => {
+      items.forEach((seg) => {
         if (Array.isArray(seg)) {
-          seg.forEach(pt => {
+          seg.forEach((pt) => {
             const parsed = parsePoint(pt);
             if (parsed) flat.push(parsed);
           });
@@ -99,7 +102,7 @@ export default function LiveTracking() {
     return items.map(parsePoint).filter(Boolean);
   };
 
- const fetchVehicleRouteAndLocations = useCallback(
+  const fetchVehicleRouteAndLocations = useCallback(
     async (targetVehicleId = selectedVehicleId, targetVehicleNum = selectedVehicleNumber) => {
       if (!targetVehicleId && !targetVehicleNum) {
         setError("Please select vehicle");
@@ -111,29 +114,30 @@ export default function LiveTracking() {
         setPlaybackState("STOPPED");
         setPlaybackIndex(0);
         setLiveMarkerPosition(null);
-        setRouteCoordinates([]); 
+        setRouteCoordinates([]);
         let routeFound = false;
 
         const cleanVehicleNum = targetVehicleNum.toString().trim().toLowerCase();
         const cleanVehicleId = targetVehicleId.toString().trim();
 
+        // 1. Assigned Route Fetch
         try {
-          const historyData = await getRouteHistory();
-          const parsedHistory = Array.isArray(historyData) ? historyData : historyData?.results || [];
-          
-          const matchedHistory = parsedHistory.slice().reverse().find((r) => {
-            const rVehicle = (r.vehicle || r.vehicle_number || "").toString().trim().toLowerCase();
-            const rName = (r.route_name || r.name || "").toString().trim().toLowerCase();
-            return rVehicle === cleanVehicleNum || rVehicle === cleanVehicleId || rName.includes(cleanVehicleNum);
-          });
+          const assignedData = await getAssignedRouteByVehicle(cleanVehicleNum || cleanVehicleId);
+          const assignedArray = Array.isArray(assignedData) ? assignedData : assignedData ? [assignedData] : [];
 
-          if (matchedHistory) {
-            const targetData = matchedHistory.detailed_points && matchedHistory.detailed_points.length > 0
-              ? matchedHistory.detailed_points
-              : matchedHistory.coordinates;
+          const activeAssigned =
+            assignedArray.find(
+              (r) => r && (r.is_active === true || r.is_default === true || r.is_active === 1 || r.is_default === 1)
+            ) || assignedArray[0];
 
-            if (targetData) {
-              const coords = processDatabaseCoordinates(targetData);
+          if (activeAssigned) {
+            const targetCoords =
+              activeAssigned.detailed_points && activeAssigned.detailed_points.length > 0
+                ? activeAssigned.detailed_points
+                : activeAssigned.coordinates;
+
+            if (targetCoords) {
+              const coords = processDatabaseCoordinates(targetCoords);
               if (coords.length > 0) {
                 setRouteCoordinates(coords);
                 routeFound = true;
@@ -141,83 +145,26 @@ export default function LiveTracking() {
             }
           }
         } catch (e) {
-          console.warn("Could not fetch route history:", e);
-        }
-
-        if (!routeFound) {
-          try {
-            const routesList = await getRoutesList();
-            const parsedRoutes = Array.isArray(routesList) ? routesList : routesList?.results || [];
-            
-            const matchedRoute = parsedRoutes.slice().reverse().find((r) => {
-              const rVehicle = (r.vehicle || r.vehicle_number || "").toString().trim().toLowerCase();
-              const rName = (r.route_name || r.name || r.file_name || "").toString().trim().toLowerCase();
-              return rVehicle === cleanVehicleNum || rVehicle === cleanVehicleId || rName.includes(cleanVehicleNum);
-            });
-
-            if (matchedRoute) {
-              const targetData = matchedRoute.detailed_points && matchedRoute.detailed_points.length > 0
-                ? matchedRoute.detailed_points
-                : matchedRoute.coordinates;
-
-              if (targetData) {
-                const coords = processDatabaseCoordinates(targetData);
-                if (coords.length > 0) {
-                  setRouteCoordinates(coords);
-                  routeFound = true;
-                }
-              }
-            }
-          } catch (e) {
-            console.warn("Could not fetch routes list:", e);
-          }
-        }
-
-        if (!routeFound) {
-          try {
-            const assignedData = await getAssignedRouteByVehicle(cleanVehicleNum || cleanVehicleId);
-            const assignedArray = Array.isArray(assignedData) ? assignedData : [assignedData];
-            
-            const activeAssigned = assignedArray.find(
-              (r) => r && (r.is_active === true || r.is_default === true || r.is_active === 1 || r.is_default === 1)
-            ) || assignedArray[0];
-
-            if (activeAssigned) {
-              const targetCoords = activeAssigned.detailed_points && activeAssigned.detailed_points.length > 0
-                ? activeAssigned.detailed_points
-                : activeAssigned.coordinates;
-
-              if (targetCoords) {
-                const coords = processDatabaseCoordinates(targetCoords);
-                if (coords.length > 0) {
-                  setRouteCoordinates(coords);
-                  routeFound = true;
-                }
-              }
-            }
-          } catch (e) {
-            console.warn("Could not fetch assigned route by vehicle:", e);
-          }
+          console.warn("Could not fetch assigned route by vehicle:", e);
         }
 
         if (!routeFound) {
           setRouteCoordinates([]);
-          setError(`No specific route assigned or found for vehicle: ${targetVehicleNum}`);
+          setError(`No Route Assigned : ${targetVehicleNum || targetVehicleId}`);
         }
 
-        // 4. GPS Locations Fetch करा
+        // 2. GPS Locations Fetch
         const sDate = useDateFilter ? startDate : null;
         const eDate = useDateFilter ? endDate : null;
         const gpsData = await getGPSLocations(targetVehicleId, sDate, eDate);
         let parsedGPS = Array.isArray(gpsData) ? gpsData : gpsData?.results || [];
         parsedGPS.sort((a, b) => new Date(a.gps_timestamp) - new Date(b.gps_timestamp));
         setGpsPoints(parsedGPS);
-
       } catch (err) {
         console.error("API Error:", err);
         setError("An error occurred while retrieving data..");
         setRouteCoordinates([]);
-        setGpsPoints([]); 
+        setGpsPoints([]);
       } finally {
         setLoading(false);
       }
@@ -253,7 +200,7 @@ export default function LiveTracking() {
 
   const handlePlayPauseResumeClick = () => {
     if (gpsPoints.length === 0) {
-      setError("Please click 'Show' first to load GPS data.");
+      setError("No GPS Location.");
       return;
     }
     setError("");
@@ -292,168 +239,271 @@ export default function LiveTracking() {
   };
 
   return (
-    <div className="w-full h-screen overflow-hidden bg-gray-50 flex flex-col font-sans text-gray-800">
-      <main className="flex-1 w-full px-8 py-6 flex flex-col space-y-6 overflow-y-auto">
-        <h1 className="text-2xl font-bold text-gray-800">Live Vehicle Tracking</h1>
-
-        <div className="w-full bg-white p-5 rounded-xl shadow-md border border-gray-100 flex flex-wrap gap-6 items-end">
-          <div className="relative w-64" ref={dropdownRef}>
-            <label className="block text-sm font-semibold text-gray-700 mb-1">
-              Search Vehicle
-            </label>
-            <input
-              type="text"
-              placeholder="--- search vehicle ---"
-              value={searchTerm}
-              onChange={(e) => {
-                setSearchTerm(e.target.value);
-                setIsDropdownOpen(true);
-                if (!e.target.value.trim()) {
-                  setSelectedVehicleId("");
-                  setSelectedVehicleNumber("");
-                }
-              }}
-              onFocus={() => setIsDropdownOpen(true)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
-            />
-
-            {isDropdownOpen && (
-              <ul className="absolute z-50 w-full mt-1 max-h-48 overflow-y-auto bg-white border border-gray-200 rounded-lg shadow-lg">
-                {filteredVehicles.length > 0 ? (
-                  filteredVehicles.map((v) => (
-                    <li
-                      key={v.id}
-                      onClick={() => handleSelectVehicle(v)}
-                      className="px-4 py-2 text-sm text-gray-700 hover:bg-blue-50 hover:text-blue-600 cursor-pointer border-b border-gray-100 last:border-0"
-                    >
-                      <span className="font-medium">{v.vehicle_number}</span>{" "}
-                      <span className="text-xs text-gray-400">(ID: {v.id})</span>
-                    </li>
-                  ))
-                ) : (
-                  <li className="px-4 py-2 text-sm text-gray-400">No vehicle was found</li>
-                )}
-              </ul>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2 pb-2">
-            <input
-              type="checkbox"
-              id="enableDates"
-              checked={useDateFilter}
-              onChange={(e) => setUseDateFilter(e.target.checked)}
-              className="rounded text-blue-600 focus:ring-blue-500"
-            />
-            <label htmlFor="enableDates" className="text-sm font-semibold text-gray-700">
-              Filter Range
-            </label>
-          </div>
-
-          {useDateFilter && (
-            <>
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1">Start Time</label>
-                <input
-                  type="datetime-local"
-                  value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                  className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1">End Time</label>
-                <input
-                  type="datetime-local"
-                  value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
-                  className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                />
-              </div>
-            </>
-          )}
-
-          <div className="flex flex-col">
-            <label className="block text-sm font-semibold text-gray-700 mb-1">
-              Speed
-            </label>
-            <select
-              value={playbackSpeed}
-              onChange={(e) => setPlaybackSpeed(Number(e.target.value))}
-              className="px-3 py-2 bg-white border border-gray-300 rounded-lg text-sm font-medium focus:ring-2 focus:ring-blue-500 focus:outline-none"
-            >
-              <option value={2000}>0.5x</option>
-              <option value={1000}>1.0x</option>
-              <option value={500}>2.0x</option>
-              <option value={200}>5.0x</option>
-            </select>
-          </div>
-
-          <button
-            onClick={() => {
-              if (!selectedVehicleId && !selectedVehicleNumber) {
-                setError("Please first select a vehicle from 'Search Vehicle'");
-                return;
-              }
-              setIsTracking(false);
-              setPlaybackState("STOPPED");
-              setPlaybackIndex(0);
-              setGpsPoints([]); 
-              setLiveMarkerPosition(null);
-              fetchVehicleRouteAndLocations(selectedVehicleId, selectedVehicleNumber);
-            }}
-            disabled={loading}
-            className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-medium text-sm rounded-lg shadow transition disabled:bg-blue-300"
-          >
-            {loading ? "Loading..." : "Show"}
-          </button>
-
-          <button
-            onClick={handlePlayPauseResumeClick}
-            disabled={loading}
-            className={`px-5 py-2 text-white font-medium text-sm rounded-lg shadow transition disabled:opacity-50 ${
-              playbackState === "PLAYING"
-                ? "bg-yellow-600 hover:bg-yellow-700"
-                : "bg-green-600 hover:bg-green-700"
-            }`}
-          >
-            {playbackState === "PLAYING" ? "Pause" : playbackState === "PAUSED" ? "Resume" : "Play"}
-          </button>
-
-          <button
-            onClick={() => {
-              setIsTracking(false);
-              setPlaybackState("STOPPED");
-              setPlaybackIndex(0);
-              setRouteCoordinates([]);
-              setGpsPoints([]);
-              setLiveMarkerPosition(null);
-              setError("");
-            }}
-            disabled={loading}
-            className="px-5 py-2 bg-red-600 hover:bg-red-700 text-white font-medium text-sm rounded-lg shadow transition"
-          >
-            Stop
-          </button>
-        </div>
-
-        {error && (
-          <div className="w-full bg-amber-50 text-amber-700 p-4 rounded-lg border border-amber-200 text-sm">
-            <span>{error}</span>
-          </div>
-        )}
-
-        <div className="w-full flex-1 bg-white p-4 rounded-xl shadow-md border border-gray-100 flex flex-col">
+    <>
+      <div className="lt-container">
+        {/* FULL-SCREEN MAP BACKGROUND */}
+        <div className="lt-map-bg">
           <MapView
-            locations={routeCoordinates}  
-            markers={playbackState !== "STOPPED" ? gpsPoints : []} 
-            activePoint={liveMarkerPosition} 
-            height="520px"
+            locations={routeCoordinates}
+            markers={playbackState !== "STOPPED" ? gpsPoints : []}
+            activePoint={liveMarkerPosition}
+            height="100%"
             editable={false}
           />
         </div>
-      </main>
-    </div>
+
+        {/* FLOATING CONTROLS OVERLAY */}
+        <main className="lt-overlay">
+         
+          {/* TRACKING FILTER CARD */}
+          <div className="lt-card relative">
+
+            {/* HEADER WITH OPEN / CLOSE BUTTON */}
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <h3 className="text-sm font-semibold text-slate-800">
+                Live vehicle
+              </h3>
+
+              <button
+                type="button"
+                onClick={() => setFilterOpen((prev) => !prev)}
+                aria-expanded={filterOpen}
+                className="flex items-center gap-2 px-4 py-2 rounded-lg
+                          bg-slate-900 text-white text-sm font-medium
+                          hover:bg-slate-700 transition-all"
+              >
+                {/* <span>{filterOpen ? "Close" : "Open"}</span> */}
+                <span>{filterOpen ? "▲" : "▼"}</span>
+              </button>
+            </div>
+
+            {/* COLLAPSIBLE FILTER CONTENT */}
+            {filterOpen && (
+              <>
+                {/* MOBILE MENU BUTTON */}
+                <button
+                  type="button"
+                  onClick={() => setMenuOpen(!menuOpen)}
+                  className="lg:hidden flex items-center justify-center w-4 h-4
+                            rounded-md text-white text-xl hover:bg-slate-700"
+                  aria-label={menuOpen ? "Close menu" : "Open menu"}
+                  aria-expanded={menuOpen}
+                >
+                  {menuOpen ? "✕" : "☰"}
+                </button>
+
+                {/* NAVIGATION LINKS */}
+                <div
+                  className={`${
+                    menuOpen ? "flex" : "hidden"
+                  } absolute top-full left-0 w-full bg-slate-900
+                  border-t border-slate-700 flex-col gap-2 p-3
+                  lg:static lg:flex lg:flex-row lg:items-center
+                  lg:justify-end lg:w-auto lg:border-0 lg:p-0 lg:gap-1`}
+                >
+                </div>
+
+                <div className="lt-filter-grid">
+
+                  {/* SEARCH VEHICLE */}
+                  <div
+                    className="lt-form-group lt-form-group-search"
+                    ref={dropdownRef}
+                  >
+                    <label className="lt-label">Search Vehicle</label>
+
+                    <input
+                      type="text"
+                      placeholder="--- search vehicle ---"
+                      value={searchTerm}
+                      onChange={(e) => {
+                        setSearchTerm(e.target.value);
+                        setIsDropdownOpen(true);
+
+                        if (!e.target.value.trim()) {
+                          setSelectedVehicleId("");
+                          setSelectedVehicleNumber("");
+                        }
+                      }}
+                      onFocus={() => setIsDropdownOpen(true)}
+                      className="lt-input"
+                    />
+
+                    {isDropdownOpen && (
+                      <ul className="lt-dropdown">
+                        {filteredVehicles.length > 0 ? (
+                          filteredVehicles.map((v) => (
+                            <li
+                              key={v.id}
+                              onClick={() => handleSelectVehicle(v)}
+                              className="lt-dropdown-item"
+                            >
+                              <span>
+                                <strong>{v.vehicle_number}</strong>
+                                <span
+                                  style={{
+                                    fontSize: "0.75rem",
+                                    color: "#64748b",
+                                    marginLeft: "4px",
+                                  }}
+                                >
+                                  (ID: {v.id})
+                                </span>
+                              </span>
+                            </li>
+                          ))
+                        ) : (
+                          <li
+                            className="lt-dropdown-item"
+                            style={{
+                              color: "#94a3b8",
+                              cursor: "default",
+                            }}
+                          >
+                            No vehicle found
+                          </li>
+                        )}
+                      </ul>
+                    )}
+                  </div>
+
+                  {/* FILTER RANGE */}
+                  <div className="lt-form-group" style={{ width: "auto" }}>
+                    <label className="lt-checkbox-container">
+                      <input
+                        type="checkbox"
+                        id="enableDates"
+                        checked={useDateFilter}
+                        onChange={(e) => setUseDateFilter(e.target.checked)}
+                        className="lt-checkbox"
+                      />
+                      <span className="lt-label" style={{ margin: 0 }}>
+                        Filter Range
+                      </span>
+                    </label>
+                  </div>
+
+                  {/* DATE FILTERS */}
+                  {useDateFilter && (
+                    <>
+                      <div className="lt-form-group lt-form-group-date">
+                        <label className="lt-label">Start Time</label>
+                        <input
+                          type="datetime-local"
+                          value={startDate}
+                          onChange={(e) => setStartDate(e.target.value)}
+                          className="lt-input"
+                        />
+                      </div>
+
+                      <div className="lt-form-group lt-form-group-date">
+                        <label className="lt-label">End Time</label>
+                        <input
+                          type="datetime-local"
+                          value={endDate}
+                          onChange={(e) => setEndDate(e.target.value)}
+                          className="lt-input"
+                        />
+                      </div>
+                    </>
+                  )}
+
+                  {/* SPEED */}
+                  <div className="lt-form-group lt-form-group-speed">
+                    <label className="lt-label">Speed</label>
+                    <select
+                      value={playbackSpeed}
+                      onChange={(e) => setPlaybackSpeed(Number(e.target.value))}
+                      className="lt-select"
+                    >
+                      <option value={2000}>0.5x</option>
+                      <option value={1000}>1.0x</option>
+                      <option value={500}>2.0x</option>
+                      <option value={200}>5.0x</option>
+                    </select>
+                  </div>
+
+                  {/* ACTION BUTTONS */}
+                  <div className="lt-button-group">
+
+                    {/* SHOW */}
+                    <button
+                      onClick={() => {
+                        if (!selectedVehicleId && !selectedVehicleNumber) {
+                          setError(
+                            "Please first select a vehicle from 'Search Vehicle'"
+                          );
+                          return;
+                        }
+
+                        setIsTracking(false);
+                        setPlaybackState("STOPPED");
+                        setPlaybackIndex(0);
+                        setGpsPoints([]);
+                        setLiveMarkerPosition(null);
+
+                        fetchVehicleRouteAndLocations(
+                          selectedVehicleId,
+                          selectedVehicleNumber
+                        );
+                      }}
+                      disabled={loading}
+                      className="lt-btn lt-btn-show"
+                    >
+                      <span>{loading ? "Loading..." : "Show"}</span>
+                    </button>
+
+                    {/* PLAY / PAUSE / RESUME */}
+                    <button
+                      onClick={handlePlayPauseResumeClick}
+                      disabled={loading}
+                      className={`lt-btn ${
+                        playbackState === "PLAYING"
+                          ? "lt-btn-pause"
+                          : "lt-btn-play"
+                      }`}
+                    >
+                      <span>
+                        {playbackState === "PLAYING"
+                          ? "Pause"
+                          : playbackState === "PAUSED"
+                          ? "Resume"
+                          : "Play"}
+                      </span>
+                    </button>
+
+                    {/* STOP */}
+                    <button
+                      onClick={() => {
+                        setIsTracking(false);
+                        setPlaybackState("STOPPED");
+                        setPlaybackIndex(0);
+                        setRouteCoordinates([]);
+                        setGpsPoints([]);
+                        setLiveMarkerPosition(null);
+                        setError("");
+                      }}
+                      disabled={loading}
+                      className="lt-btn lt-btn-stop"
+                    >
+                      <span>Stop</span>
+                    </button>
+
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+
+
+          {/* ERROR MESSAGE */}
+          {error && (
+            <div className="lt-error-banner">
+              <span>{error}</span>
+            </div>
+          )}
+        </main>
+      </div>
+    </>
   );
 }

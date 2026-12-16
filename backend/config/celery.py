@@ -1,13 +1,19 @@
-    # myproject/celery.py
+
 import os
 from celery import Celery
 
-os.environ.setdefault("DJANGO_SETTINGS_MODULE", "myproject.settings")
+os.environ.setdefault(
+    "DJANGO_SETTINGS_MODULE",
+    "config.settings.production"
+)
 
-app = Celery("myproject")
+app = Celery("config")
 
-# Read settings from Django settings with CELERY_ prefix
-app.config_from_object("django.conf:settings", namespace="CELERY")
+# Load Celery settings from Django settings
+app.config_from_object(
+    "django.conf:settings",
+    namespace="CELERY"
+)
 
-# Auto-discover tasks.py across all installed Django apps
-app.autodiscover_tasks()
+# Automatically discover tasks.py files
+app.autodiscover_tasks()    

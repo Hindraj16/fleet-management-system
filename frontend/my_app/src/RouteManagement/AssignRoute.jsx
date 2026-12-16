@@ -1,12 +1,12 @@
 import { useState, useEffect, useRef } from "react";
-import { 
-  getVehicles, 
-  getRouteHistory, 
-  getAllAssignedRoutes, 
-  getAssignedRouteByVehicle, 
-  createOrAssignRoute, 
-  patchAssignedRoute, 
-  deleteRouteAssignment 
+import {
+  getVehicles,
+  getRouteHistory,
+  getAllAssignedRoutes,
+  getAssignedRouteByVehicle,
+  createOrAssignRoute,
+  patchAssignedRoute,
+  deleteRouteAssignment,
 } from "../api/fleetApi";
 
 export default function AssignRoute() {
@@ -35,27 +35,27 @@ export default function AssignRoute() {
   const [isLoading, setIsLoading] = useState(false);
   const [statusMessage, setStatusMessage] = useState({ type: "", text: "" });
 
-  const extractRouteName = (item) => {
+  const normalizeStr = (val) => (val ?? "").toString().trim().toLowerCase();
+
+  const getRouteName = (item) => {
     if (!item) return "";
     if (typeof item === "string") return item;
     return item.route_name || item.routeName || item.file_name || item.name || item.route || "";
   };
 
-  // 💡 KML File चे नाव अचूक एक्सट्रॅक्ट करण्यासाठी फंक्शन
-  const extractFileName = (item) => {
+  const getFileName = (item) => {
     if (!item) return "No file";
     const fileField = item.file || item.kml_file || item.file_name;
     if (!fileField) return "No file";
-    
+
     if (typeof fileField === "string") {
-      // URL किंवा path मधून फक्त फाईलचे नाव वेगळे काढणे (उदा. /media/route.kml -> route.kml)
-      const parts = fileField.split('/');
+      const parts = fileField.split("/");
       return parts[parts.length - 1] || fileField;
     }
     return "No file";
   };
 
-  const extractVehicleNumber = (item) => {
+  const getVehicleNumber = (item) => {
     if (!item) return "";
     if (typeof item === "string") return item;
     if (item.assign_vehicle_number) return item.assign_vehicle_number;
@@ -63,11 +63,25 @@ export default function AssignRoute() {
       if (typeof item.assign_vehicle === "object") {
         return item.assign_vehicle.vehicle_number || item.assign_vehicle.id || "";
       }
-      const foundVeh = vehiclesList.find(v => v.id.toString() === item.assign_vehicle.toString());
+      const foundVeh = vehiclesList.find(
+        (v) => v?.id?.toString() === item.assign_vehicle.toString()
+      );
       if (foundVeh) return foundVeh.vehicle_number;
       return item.assign_vehicle;
     }
     return item.vehicle_number || item.vehicle || "";
+  };
+
+  const fetchAllAssignedRoutes = async () => {
+    try {
+      const data = await getAllAssignedRoutes();
+      const parsedArray = Array.isArray(data) ? data : data?.results || data?.data || [];
+      setAllAssignedAssignments(parsedArray);
+      return parsedArray;
+    } catch (err) {
+      console.warn("Could not fetch all assigned routes:", err);
+      return [];
+    }
   };
 
   // Initial Load using fleetApi
@@ -75,11 +89,10 @@ export default function AssignRoute() {
     let ignore = false;
 
     async function loadInitialData() {
-      let vList = [];
       try {
         const vehicleData = await getVehicles();
         if (!ignore && vehicleData) {
-          vList = Array.isArray(vehicleData) ? vehicleData : vehicleData.results || [];
+          const vList = Array.isArray(vehicleData) ? vehicleData : vehicleData.results || [];
           setVehiclesList(vList);
         }
       } catch (err) {
@@ -98,7 +111,9 @@ export default function AssignRoute() {
         console.warn("Could not fetch route history:", err);
       }
 
-      fetchAllAssignedRoutes();
+      if (!ignore) {
+        await fetchAllAssignedRoutes();
+      }
     }
 
     loadInitialData();
@@ -106,16 +121,6 @@ export default function AssignRoute() {
       ignore = true;
     };
   }, []);
-
-  const fetchAllAssignedRoutes = async () => {
-    try {
-      const data = await getAllAssignedRoutes();
-      const parsedArray = Array.isArray(data) ? data : data?.results || data?.data || [];
-      setAllAssignedAssignments(parsedArray);
-    } catch (err) {
-      console.warn("Could not fetch all assigned routes:", err);
-    }
-  };
 
   useEffect(() => {
     function handleClickOutside(event) {
@@ -130,69 +135,70 @@ export default function AssignRoute() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  const fetchAssignedRoutesForVehicle = async (vehicleNumber) => {
-    if (!vehicleNumber) return;
+  const fetchAssignedRoutesForVehicle = async (vehicleNumber, latestAssignments = null) => {
+    const trimmedVehicle = (vehicleNumber || "").toString().trim();
+    if (!trimmedVehicle) return;
+
+    const assignmentsSource = Array.isArray(latestAssignments)
+      ? latestAssignments
+      : allAssignedAssignments;
 
     setIsLoading(true);
     setStatusMessage({ type: "", text: "" });
 
+    const normalizedTargetVehicle = normalizeStr(trimmedVehicle);
+
+    const applyVehicleRoutesState = (apiRoutesArray) => {
+      const localMatches = assignmentsSource.filter(
+        (item) => normalizeStr(getVehicleNumber(item)) === normalizedTargetVehicle
+      );
+
+      const combinedRoutes = [...apiRoutesArray, ...localMatches].filter(
+        (item) => normalizeStr(getVehicleNumber(item)) === normalizedTargetVehicle
+      );
+
+      const assignedNames = Array.from(
+        new Set(combinedRoutes.map((r) => getRouteName(r)).filter(Boolean))
+      );
+
+      setSelectedRouteTags(assignedNames);
+
+      const defaultRouteObj = combinedRoutes.find(
+        (r) => r.status === "active" || r.is_active === true || r.is_default === true
+      );
+
+      const autoRouteName = defaultRouteObj
+        ? getRouteName(defaultRouteObj)
+        : assignedNames[0] || "";
+
+      setActiveDefaultRoute(autoRouteName);
+      setSelectedDefaultRoute("");
+    };
+
     try {
-      const data = await getAssignedRouteByVehicle(vehicleNumber);
-      
+      const data = await getAssignedRouteByVehicle(trimmedVehicle);
+
       let routesArray = [];
       if (Array.isArray(data)) {
         routesArray = data;
-      } else if (data?.results && Array.isArray(data.results)) {
+      } else if (Array.isArray(data?.results)) {
         routesArray = data.results;
       } else if (data) {
         routesArray = [data];
       }
 
-      const exactVehicleMatches = allAssignedAssignments.filter(
-        (item) => extractVehicleNumber(item).toString().trim().toLowerCase() === vehicleNumber.toString().trim().toLowerCase()
-      );
-
-      const combinedRoutes = [...routesArray, ...exactVehicleMatches].filter(
-        (item) => extractVehicleNumber(item).toString().trim().toLowerCase() === vehicleNumber.toString().trim().toLowerCase()
-      );
-
-      const assignedNames = Array.from(
-        new Set(combinedRoutes.map((r) => extractRouteName(r)).filter(Boolean))
-      );
-      
-      setSelectedRouteTags(assignedNames);
-
-      const defaultRouteObj = combinedRoutes.find(
-        (r) => r.status === 'active' || r.is_active === true || r.is_default === true
-      );
-      
-      const autoRouteName = defaultRouteObj
-        ? extractRouteName(defaultRouteObj)
-        : assignedNames[0] || "";
-
-      setActiveDefaultRoute(autoRouteName);
-      setSelectedDefaultRoute("");
+      applyVehicleRoutesState(routesArray);
     } catch (err) {
-      console.warn("Error fetching assigned routes:", err);
-      
-      const localMatches = allAssignedAssignments.filter(
-        (item) => extractVehicleNumber(item).toString().trim().toLowerCase() === vehicleNumber.toString().trim().toLowerCase()
-      );
-      
-      const assignedNames = Array.from(
-        new Set(localMatches.map((r) => extractRouteName(r)).filter(Boolean))
-      );
-      
-      setSelectedRouteTags(assignedNames);
-      const defaultRouteObj = localMatches.find(
-        (r) => r.status === 'active' || r.is_active === true || r.is_default === true
-      );
-      setActiveDefaultRoute(defaultRouteObj ? extractRouteName(defaultRouteObj) : assignedNames[0] || "");
-      setSelectedDefaultRoute("");
+      if (err?.response?.status === 404) {
+        console.log(`No routes found for vehicle ${trimmedVehicle} (404 handled gracefully).`);
+      } else {
+        console.warn("Error fetching assigned routes:", err);
+      }
+      applyVehicleRoutesState([]);
     } finally {
       setIsLoading(false);
     }
-  };  
+  };
 
   const handleSelectVehicle = (v) => {
     const vehicleNum = v.vehicle_number || v.id;
@@ -208,11 +214,15 @@ export default function AssignRoute() {
     setSelectedRouteTags([]);
     setSelectedDefaultRoute("");
     setActiveDefaultRoute("");
+    setStatusMessage({ type: "", text: "" });
   };
 
   const handleAddRouteTag = (routeName) => {
     const trimmed = routeName.trim();
-    if (trimmed && !selectedRouteTags.includes(trimmed)) {
+    if (
+      trimmed &&
+      !selectedRouteTags.some((tag) => normalizeStr(tag) === normalizeStr(trimmed))
+    ) {
       setSelectedRouteTags((prev) => [...prev, trimmed]);
     }
     setRouteInputValue("");
@@ -232,10 +242,11 @@ export default function AssignRoute() {
       setSelectedDefaultRoute("");
     }
 
+    const currentVehicle = (selectedVehicle?.vehicle_number || searchTerm).toString().trim();
     const assignmentToDelete = allAssignedAssignments.find(
       (item) =>
-        extractVehicleNumber(item).toString() === (selectedVehicle?.vehicle_number || searchTerm).toString() &&
-        extractRouteName(item).toString() === routeName.toString()
+        normalizeStr(getVehicleNumber(item)) === normalizeStr(currentVehicle) &&
+        normalizeStr(getRouteName(item)) === normalizeStr(routeName)
     );
 
     if (assignmentToDelete && assignmentToDelete.id) {
@@ -247,10 +258,19 @@ export default function AssignRoute() {
           type: "success",
           text: `Route "${routeName}" has been removed successfully.`,
         });
-        await fetchAssignedRoutesForVehicle(selectedVehicle?.vehicle_number || searchTerm.trim());
-        await fetchAllAssignedRoutes();
+        const refreshed = await fetchAllAssignedRoutes();
+        if (currentVehicle) {
+          await fetchAssignedRoutesForVehicle(currentVehicle, refreshed);
+        }
       } catch (error) {
-        setStatusMessage({ type: "error", text: error.message || "Failed to delete route." });
+        setStatusMessage({
+          type: "error",
+          text:
+            error?.response?.data?.message ||
+            error?.response?.data?.detail ||
+            error.message ||
+            "Failed to delete route.",
+        });
       } finally {
         setIsLoading(false);
       }
@@ -259,33 +279,39 @@ export default function AssignRoute() {
 
   const filteredVehicles = vehiclesList.filter((v) => {
     if (!searchTerm.trim()) return true;
-    const query = searchTerm.toLowerCase().trim();
+    const query = normalizeStr(searchTerm);
     return (
-      (v.vehicle_number || "").toString().toLowerCase().includes(query) ||
-      (v.id || "").toString().toLowerCase().includes(query)
+      normalizeStr(v.vehicle_number).includes(query) ||
+      normalizeStr(v.id).includes(query)
     );
   });
 
   const allMasterRouteNames = Array.from(
-    new Set(globalRouteOptions.map((r) => extractRouteName(r)).filter(Boolean))
+    new Set(globalRouteOptions.map((r) => getRouteName(r)).filter(Boolean))
   );
 
   const filteredRoutes = allMasterRouteNames.filter((rName) => {
     if (!routeInputValue.trim()) return true;
-    return rName.toLowerCase().includes(routeInputValue.toLowerCase().trim());
+    return normalizeStr(rName).includes(normalizeStr(routeInputValue));
   });
 
   const displayedTableData = allAssignedAssignments.filter((item) => {
     if (!searchTerm.trim()) return true;
-    const itemVehicle = extractVehicleNumber(item).toString().toLowerCase();
-    return itemVehicle.includes(searchTerm.toLowerCase().trim());
+    const itemVehicle = normalizeStr(getVehicleNumber(item));
+    return itemVehicle.includes(normalizeStr(searchTerm));
   });
 
   const handleAssignRoute = async (e, customVehicle = null, customTargetRoute = null) => {
     if (e) e.preventDefault();
 
-    const vehicleValue = customVehicle || selectedVehicle?.vehicle_number || searchTerm.trim();
-    const targetRoute = customTargetRoute || selectedDefaultRoute;
+    const vehicleValue = (
+      customVehicle ||
+      selectedVehicle?.vehicle_number ||
+      searchTerm
+    )
+      .toString()
+      .trim();
+    const targetRoute = (customTargetRoute || selectedDefaultRoute).toString().trim();
 
     if (!vehicleValue) {
       setStatusMessage({ type: "error", text: "Please select a vehicle." });
@@ -300,22 +326,58 @@ export default function AssignRoute() {
       return;
     }
 
+    const normalizedVehicle = normalizeStr(vehicleValue);
+    const normalizedTarget = normalizeStr(targetRoute);
+
+    // हा route आधीपासून दुसऱ्या कोणत्याही vehicle ला assign आहे का तपासा
+    const routeAssignedToAnotherVehicle = allAssignedAssignments.find((item) => {
+      const assignedVeh = normalizeStr(getVehicleNumber(item));
+      const itemRoute = normalizeStr(getRouteName(item));
+      return itemRoute === normalizedTarget && assignedVeh && assignedVeh !== normalizedVehicle;
+    });
+
+    if (routeAssignedToAnotherVehicle) {
+      const otherVehicleName = getVehicleNumber(routeAssignedToAnotherVehicle);
+      setStatusMessage({
+        type: "error",
+        text: `Route "${targetRoute}" is already assigned to vehicle "${otherVehicleName}". Same route cannot be assigned to another vehicle.`,
+      });
+      return;
+    }
+
     setIsLoading(true);
     try {
-      const existingAssignment = allAssignedAssignments.find(
-        (item) =>
-          extractVehicleNumber(item).toString() === vehicleValue.toString() &&
-          extractRouteName(item).toString() === targetRoute.toString()
-      );
+      const matchedVehicle =
+        selectedVehicle ||
+        vehiclesList.find((v) => normalizeStr(v.vehicle_number) === normalizedVehicle);
+
+      const vehicleIdOrValue = matchedVehicle?.id ?? vehicleValue;
+
+      // 1. त्याच vehicle ला आधीपासून assign असलेला route शोधा
+      // 2. नसेल तर त्याच route नावाचा unassigned / KML record (ज्यात vehicle रिकामे / NA आहे) शोधा
+      const existingAssignment =
+        allAssignedAssignments.find(
+          (item) =>
+            normalizeStr(getVehicleNumber(item)) === normalizedVehicle &&
+            normalizeStr(getRouteName(item)) === normalizedTarget
+        ) ||
+        allAssignedAssignments.find(
+          (item) =>
+            !normalizeStr(getVehicleNumber(item)) &&
+            normalizeStr(getRouteName(item)) === normalizedTarget
+        );
 
       if (existingAssignment && existingAssignment.id) {
         await patchAssignedRoute(existingAssignment.id, {
+          assign_vehicle: vehicleIdOrValue,
+          vehicle: vehicleValue,
           status: "active",
-          is_default: true,
           is_active: true,
+          is_default: true,
         });
       } else {
         await createOrAssignRoute({
+          assign_vehicle: vehicleIdOrValue,
           vehicle: vehicleValue,
           route: targetRoute,
           assigned_routes: selectedRouteTags,
@@ -332,10 +394,18 @@ export default function AssignRoute() {
 
       setActiveDefaultRoute(targetRoute);
 
-      await fetchAssignedRoutesForVehicle(vehicleValue);
-      await fetchAllAssignedRoutes();
+      const refreshed = await fetchAllAssignedRoutes();
+      await fetchAssignedRoutesForVehicle(vehicleValue, refreshed);
     } catch (error) {
-      setStatusMessage({ type: "error", text: error.response?.data?.detail || error.message || "An issue arose." });
+      console.error("Assign Route Error:", error?.response?.data || error);
+      setStatusMessage({
+        type: "error",
+        text:
+          error?.response?.data?.message ||
+          error?.response?.data?.detail ||
+          error.message ||
+          "An issue arose.",
+      });
     } finally {
       setIsLoading(false);
     }
@@ -347,16 +417,25 @@ export default function AssignRoute() {
     try {
       await patchAssignedRoute(item.id, {
         assign_vehicle: null,
+        vehicle: null,
         status: "unassigned",
-        is_active: false
+        is_active: false,
+        is_default: false,
       });
       setStatusMessage({ type: "success", text: "Route unassigned successfully." });
-      await fetchAllAssignedRoutes();
-      if (searchTerm) {
-        await fetchAssignedRoutesForVehicle(searchTerm.trim());
+      const refreshed = await fetchAllAssignedRoutes();
+      if (searchTerm.trim()) {
+        await fetchAssignedRoutesForVehicle(searchTerm.trim(), refreshed);
       }
     } catch (error) {
-      setStatusMessage({ type: "error", text: error.message || "Failed to unassign route." });
+      setStatusMessage({
+        type: "error",
+        text:
+          error?.response?.data?.message ||
+          error?.response?.data?.detail ||
+          error.message ||
+          "Failed to unassign route.",
+      });
     } finally {
       setIsLoading(false);
     }
@@ -379,7 +458,7 @@ export default function AssignRoute() {
           </div>
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-5 items-start">
           {/* 1. Select Vehicle/Sweeper Input */}
           <div className="relative" ref={vehicleDropdownRef}>
             <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -391,10 +470,17 @@ export default function AssignRoute() {
                 placeholder="Select Vehicle"
                 value={searchTerm}
                 onChange={(e) => {
-                  setSearchTerm(e.target.value);
+                  const val = e.target.value;
+                  setSearchTerm(val);
                   setSelectedVehicle(null);
                   setIsVehicleDropdownOpen(true);
-                  fetchAssignedRoutesForVehicle(e.target.value.trim());
+
+                  const exactMatch = vehiclesList.find(
+                    (v) => normalizeStr(v.vehicle_number) === normalizeStr(val)
+                  );
+                  if (exactMatch) {
+                    fetchAssignedRoutesForVehicle(exactMatch.vehicle_number || exactMatch.id);
+                  }
                 }}
                 onFocus={() => setIsVehicleDropdownOpen(true)}
                 className="w-full p-2 pr-8 bg-white border border-gray-300 rounded text-sm text-gray-800 shadow-sm"
@@ -430,7 +516,7 @@ export default function AssignRoute() {
             <label className="block text-sm font-medium text-gray-700 mb-1">
               Select Route
             </label>
-            <div className="w-full p-1.5 bg-white border border-gray-300 rounded min-h-[42px] flex flex-wrap gap-1 items-center shadow-sm">
+            <div className="w-full p-1.5 bg-white border border-gray-300 rounded min-h-[40px] flex flex-wrap gap-1 items-center shadow-sm">
               {selectedRouteTags.map((rName, idx) => (
                 <span
                   key={idx}
@@ -452,7 +538,9 @@ export default function AssignRoute() {
 
               <input
                 type="text"
-                placeholder={selectedRouteTags.length === 0 ? "Type or select routes..." : "Add more..."}
+                placeholder={
+                  selectedRouteTags.length === 0 ? "Type or select routes..." : "Add more..."
+                }
                 value={routeInputValue}
                 onChange={(e) => {
                   setRouteInputValue(e.target.value);
@@ -466,14 +554,17 @@ export default function AssignRoute() {
 
             {isRouteDropdownOpen && (
               <ul className="absolute z-50 w-full mt-1 max-h-52 overflow-y-auto bg-white border border-gray-300 rounded shadow-lg divide-y divide-gray-100">
-                {routeInputValue.trim() && !filteredRoutes.includes(routeInputValue.trim()) && (
-                  <li
-                    onClick={() => handleAddRouteTag(routeInputValue)}
-                    className="px-3 py-2 text-sm cursor-pointer font-bold text-blue-600 hover:bg-blue-50"
-                  >
-                    "{routeInputValue.trim()}" (Press Enter)
-                  </li>
-                )}
+                {routeInputValue.trim() &&
+                  !filteredRoutes.some(
+                    (r) => normalizeStr(r) === normalizeStr(routeInputValue)
+                  ) && (
+                    <li
+                      onClick={() => handleAddRouteTag(routeInputValue)}
+                      className="px-3 py-2 text-sm cursor-pointer font-bold text-blue-600 hover:bg-blue-50"
+                    >
+                      "{routeInputValue.trim()}" (Press Enter)
+                    </li>
+                  )}
                 {filteredRoutes.map((rName, idx) => (
                   <li
                     key={idx}
@@ -509,30 +600,26 @@ export default function AssignRoute() {
               ))}
             </select>
           </div>
-        </div>
 
-        {/* Assign Button */}
-        <div className="flex justify-end pt-2">
-          <button
-            type="button"
-            disabled={isLoading}
-            onClick={(e) => handleAssignRoute(e)}
-            className="px-6 py-2 bg-emerald-700 hover:bg-emerald-800 disabled:bg-emerald-300 text-white font-medium rounded text-sm transition-colors shadow-sm"
-          >
-            {isLoading ? "Assigning..." : "Assign"}
-          </button>
+          <div className="flex justify-end pt-2">
+            <button
+              type="button"
+              disabled={isLoading}
+              onClick={(e) => handleAssignRoute(e)}
+              className="px-6 py-2 bg-emerald-700 hover:bg-emerald-800 disabled:bg-emerald-300 text-white font-medium rounded text-sm transition-colors shadow-sm"
+            >
+              {isLoading ? "Assigning..." : "Assign"}
+            </button>
+          </div>
         </div>
       </div>
 
       {/* Table Section */}
       <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
         <div className="flex justify-between items-center mb-4">
-          <h3 className="text-md font-bold text-gray-800">
-            Assigned Route Details
-            {searchTerm ? ` (Filtered for Vehicle: ${searchTerm})` : " (All Vehicles)"}
-          </h3>
           {searchTerm && (
             <button
+              type="button"
               onClick={handleClearVehicle}
               className="text-xs text-blue-600 hover:underline font-medium"
             >
@@ -542,7 +629,7 @@ export default function AssignRoute() {
         </div>
 
         {displayedTableData.length === 0 ? (
-          <div className="text-center py-8 text-gray-400 text-sm">
+          <div className="text-center py-8 font-bold text-red-400 text-sm">
             {searchTerm
               ? `No routes have been assigned to vehicle "${searchTerm}".`
               : "No routes have been assigned to any vehicle yet."}
@@ -561,21 +648,31 @@ export default function AssignRoute() {
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {displayedTableData.map((item, index) => {
-                  const assignedVehicleNum = extractVehicleNumber(item);
-                  const routeName = extractRouteName(item);
-                  const fileName = extractFileName(item); // 💡 KML file name extract kele ahe
-                  
-                  const hasVehicle = Boolean(assignedVehicleNum && assignedVehicleNum.toString().trim() !== "");
-                  const isRouteActive = hasVehicle && (item.status === 'active' || item.is_active === true || item.is_default === true);
+                  const assignedVehicleNum = getVehicleNumber(item);
+                  const routeName = getRouteName(item);
+                  const fileName = getFileName(item);
+
+                  const hasVehicle = Boolean(
+                    assignedVehicleNum && assignedVehicleNum.toString().trim() !== ""
+                  );
+                  const isRouteActive =
+                    hasVehicle &&
+                    (item.status === "active" ||
+                      item.is_active === true ||
+                      item.is_default === true);
 
                   return (
                     <tr
                       key={item.id || index}
-                      className={isRouteActive ? "bg-blue-50/60 font-semibold" : "hover:bg-gray-50"}
+                      className={
+                        isRouteActive ? "bg-blue-50/60 font-semibold" : "hover:bg-gray-50"
+                      }
                     >
                       <td className="p-3 text-gray-500">{index + 1}</td>
-                      <td className="p-3 font-bold text-gray-800">{assignedVehicleNum || "Unassigned"}</td>
-                      <td className="p-3 font-medium text-gray-600">{fileName}</td>    
+                      <td className="p-3 font-bold text-gray-800">
+                        {assignedVehicleNum || "NA"}
+                      </td>
+                      <td className="p-3 font-medium text-gray-600">{fileName}</td>
                       <td className="p-3 text-blue-600 font-medium">{routeName}</td>
                       <td className="p-3">
                         {isRouteActive ? (
@@ -588,7 +685,7 @@ export default function AssignRoute() {
                             onClick={() => handleUnassignRoute(item)}
                             className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-gray-100 text-gray-600 hover:bg-red-100 hover:text-red-700 transition-colors"
                           >
-                            UNASSIGNED
+                            INACTIVE
                           </button>
                         )}
                       </td>
