@@ -19,5 +19,9 @@ git clone https://github.com/Hindraj16/fleet-management-system.git
 
 
 pip install -r requirements.txt
+<<<<<<< HEAD
 pip freeze > requirements.txt        
+=======
+
+>>>>>>> 48461a68a9e39b0e6b5912bb5aa8e49abc7acd7e
 npm install
