@@ -10,11 +10,7 @@ export default defineConfig({
   ],
 
   server: {
-<<<<<<< HEAD
     host: "0.0.0.0",    // Assece the network port    3hC!9mcLb5B.#/. 
-=======
-    host: "0.0.0.0",
->>>>>>> 48461a68a9e39b0e6b5912bb5aa8e49abc7acd7e
     port: 5173,
 
     allowedHosts: [
