@@ -5,9 +5,7 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
 
-    dependencies = [
-        ('fleet', '0014_alter_route_status'),
-    ]
+    dependencies = []
 
     operations = [
         migrations.AddField(
