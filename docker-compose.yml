@@ -2,13 +2,14 @@ services:
 
   # Django Backend
   backend:
-    image: hindrajkoli/fleet-backend:v3
+    build: 
+      context: ./backend
+      dockerfile: Dockerfile
+    image: hindrajkoli/fleet-backend:v10
     container_name: fleet-backend
     restart: always
-
     env_file:
-      - .env
-
+      - ./backend/.env
     environment:
       DJANGO_WSGI_MODULE: config
 
@@ -21,7 +22,10 @@ services:
 
   # React Frontend + Nginx
   frontend:
-    image: hindrajkoli/fleet-frontend:v3
+    build:
+      context: ./frontend/my_app
+      dockerfile: Dockerfile
+    image: hindrajkoli/fleet-frontend:v10
     container_name: fleet-frontend
     restart: always
 
